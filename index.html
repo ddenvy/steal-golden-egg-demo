@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>小狐狸偷金蛋 · Steal the Golden Egg</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+      }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #2b1b14;
+        font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+      }
+      #app {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      .top-bar {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        pointer-events: none;
+        z-index: 10;
+      }
+      .pill {
+        pointer-events: auto;
+        background: linear-gradient(180deg, #6d4227 0%, #4b2b18 100%);
+        border: 2.5px solid #e7b56b;
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-weight: 900;
+        font-size: 13px;
+        color: #fff7dc;
+        box-shadow: 0 3px 0 rgba(43, 27, 20, 0.55);
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .pill-btn {
+        cursor: pointer;
+        background: linear-gradient(180deg, #6d4227 0%, #4b2b18 100%);
+        border: 2px solid #e7b56b;
+        color: #fff7dc;
+        font-weight: 800;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 5px 10px;
+        box-shadow: 0 2px 0 rgba(43, 27, 20, 0.55);
+      }
+      .pill-btn:active {
+        transform: translateY(1px);
+      }
+      .zone-strip {
+        position: absolute;
+        top: 50px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 6px;
+        z-index: 10;
+      }
+      .zone-btn {
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 900;
+        padding: 4px 11px;
+        border-radius: 999px;
+        border: 2px solid #e7b56b;
+        background: rgba(75, 43, 24, 0.88);
+        color: #fde68a;
+        box-shadow: 0 2px 0 rgba(43, 27, 20, 0.45);
+      }
+      .zone-btn.active {
+        background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+        color: #fffbeb;
+        border-color: #fef08a;
+      }
+      .zone-btn.locked {
+        opacity: 0.8;
+      }
+      .hint-banner {
+        position: absolute;
+        top: 82px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(59, 31, 15, 0.82);
+        border: 1.5px solid #e7b56b;
+        color: #fef3c7;
+        font-size: 12px;
+        font-weight: 800;
+        padding: 4px 13px;
+        border-radius: 999px;
+        white-space: nowrap;
+        pointer-events: none;
+        z-index: 9;
+      }
+      .hint-banner.alert {
+        background: rgba(220, 38, 38, 0.94);
+        border-color: #fef08a;
+        color: #ffffff;
+      }
+      .bottom-dock {
+        position: absolute;
+        bottom: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(96%, 440px);
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        z-index: 10;
+      }
+      .ad-row {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+      }
+      .ad-btn {
+        flex: 1;
+        cursor: pointer;
+        border: 2.5px solid #fef08a;
+        border-radius: 999px;
+        padding: 7px 10px;
+        background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 900;
+        box-shadow: 0 3px 0 rgba(7, 89, 133, 0.65);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+      }
+      .ad-btn.gold {
+        background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+        color: #451a03;
+        box-shadow: 0 3px 0 rgba(120, 53, 15, 0.65);
+      }
+      .ad-btn:disabled {
+        opacity: 0.68;
+        cursor: default;
+      }
+      .upgrade-row {
+        display: flex;
+        gap: 7px;
+      }
+      .upg-btn {
+        flex: 1;
+        cursor: pointer;
+        border: 2.5px solid #e7b56b;
+        border-radius: 14px;
+        padding: 6px 4px;
+        background: linear-gradient(180deg, #6d4227 0%, #4b2b18 100%);
+        color: #fffbeb;
+        box-shadow: 0 3px 0 rgba(43, 27, 20, 0.6);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+      }
+      .upg-btn .name {
+        font-size: 11px;
+        font-weight: 900;
+      }
+      .upg-btn .lvl {
+        font-size: 10px;
+        color: #fde68a;
+        font-weight: 700;
+      }
+      .upg-btn .cost {
+        font-size: 11px;
+        font-weight: 900;
+        color: #4ade80;
+      }
+      .upg-btn:disabled {
+        opacity: 0.56;
+        cursor: default;
+      }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(43, 27, 20, 0.56);
+        backdrop-filter: blur(3px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 30;
+        padding: 18px;
+      }
+      .card {
+        width: min(100%, 340px);
+        background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+        border: 3.5px solid #784824;
+        border-radius: 26px;
+        padding: 24px 20px;
+        text-align: center;
+        box-shadow: 0 10px 0 rgba(59, 31, 15, 0.5);
+      }
+      .card h1, .card h2 {
+        margin: 0 0 8px;
+        color: #991b1b;
+        font-size: 27px;
+        font-weight: 900;
+      }
+      .card p {
+        margin: 0 0 18px;
+        color: #78350f;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.45;
+      }
+      .big-btn {
+        width: 100%;
+        cursor: pointer;
+        border: 3px solid #7f1d1d;
+        border-radius: 16px;
+        padding: 13px 16px;
+        font-size: 18px;
+        font-weight: 900;
+        color: #fffbeb;
+        background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+        box-shadow: 0 5px 0 #7f1d1d;
+        margin-bottom: 10px;
+      }
+      .big-btn.gold {
+        background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+        border-color: #92400e;
+        color: #451a03;
+        box-shadow: 0 5px 0 #92400e;
+      }
+      .big-btn.secondary {
+        background: #fde68a;
+        border-color: #784824;
+        color: #451a03;
+        box-shadow: 0 4px 0 rgba(75, 43, 24, 0.4);
+        font-size: 15px;
+        padding: 10px 14px;
+        margin-bottom: 0;
+      }
+      .hidden {
+        display: none !important;
+      }
+      .hero-preview {
+        width: 112px;
+        height: 112px;
+        object-fit: contain;
+        margin-bottom: 6px;
+        filter: drop-shadow(0 6px 8px rgba(60, 35, 20, 0.25));
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-DZoITjfR.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game"></canvas>
+
+      <div class="top-bar">
+        <div class="pill" id="coins-pill">🪙 <span id="coins-val">0</span></div>
+        <div class="pill" id="eggs-pill">🥚 <span id="eggs-val">0</span></div>
+        <div style="display:flex; gap:5px; pointer-events:auto;">
+          <button class="pill-btn" id="btn-lang">中文</button>
+          <button class="pill-btn" id="btn-sound">🔊</button>
+        </div>
+      </div>
+
+      <div class="zone-strip" id="zone-strip"></div>
+      <div class="hint-banner" id="hint-banner"></div>
+
+      <div class="bottom-dock" id="bottom-dock">
+        <div class="ad-row">
+          <button class="ad-btn" id="btn-ad-speed">📺 DASH ×2</button>
+          <button class="ad-btn gold" id="btn-ad-coin">📺 2× 🪙</button>
+        </div>
+        <div class="upgrade-row">
+          <button class="upg-btn" id="btn-upg-speed">
+            <span class="name" id="lbl-speed">⚡ 速度</span>
+            <span class="lvl" id="lvl-speed">Lv.1</span>
+            <span class="cost" id="cost-speed">🪙 35</span>
+          </button>
+          <button class="upg-btn" id="btn-upg-stealth">
+            <span class="name" id="lbl-stealth">🐾 潜行</span>
+            <span class="lvl" id="lvl-stealth">Lv.1</span>
+            <span class="cost" id="cost-stealth">🪙 40</span>
+          </button>
+          <button class="upg-btn" id="btn-upg-value">
+            <span class="name" id="lbl-value">💰 价值</span>
+            <span class="lvl" id="lvl-value">Lv.1</span>
+            <span class="cost" id="cost-value">🪙 50</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Title Overlay -->
+      <div class="overlay" id="overlay-title">
+        <div class="card">
+          <img class="hero-preview" src="./assets/sprite_fox.webp" alt="Fox" />
+          <h1 id="title-text">小狐狸偷金蛋</h1>
+          <p id="subtitle-text">潜行抢蛋 · 躲开熊猫与小狗 · 升级逃跑</p>
+          <button class="big-btn" id="btn-play">开始偷蛋</button>
+        </div>
+      </div>
+
+      <!-- Caught Overlay -->
+      <div class="overlay hidden" id="overlay-caught">
+        <div class="card">
+          <img class="hero-preview" src="./assets/sprite_pug.webp" alt="Guard" />
+          <h2 id="caught-title">被抓住了！</h2>
+          <p id="caught-sub">看短视频立即带蛋复活并加速冲刺</p>
+          <button class="big-btn gold" id="btn-revive">📺 看广告复活</button>
+          <button class="big-btn secondary" id="btn-retry">重新开始</button>
+        </div>
+      </div>
+
+      <!-- Mock Rewarded Video Overlay (IAA preview) -->
+      <div class="overlay hidden" id="overlay-ad">
+        <div class="card">
+          <div style="font-size:48px;margin-bottom:6px;">📺</div>
+          <h2 id="ad-title">激励视频演示 (IAA)</h2>
+          <p id="ad-sub">正式版将接入微信/抖音激励广告组件</p>
+          <p style="font-size:20px;color:#b45309;margin-bottom:0;" id="ad-countdown">2 s</p>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>
