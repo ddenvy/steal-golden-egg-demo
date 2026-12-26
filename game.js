@@ -14,9 +14,10 @@ const EGGS_PER_LEVEL = 5;
 const SPRITE_FACES_LEFT = { dachshund: true };
 
 const EGG_META = {
-  golden: { baseValue: 10, weight: 1.0, grabTime: 0.36, color1: '#FFE066', color2: '#D97706', glow: 'rgba(255,212,59,0.48)', label: '金蛋', tag: '轻 +10' },
-  jade: { baseValue: 28, weight: 0.7, grabTime: 0.72, color1: '#6EE7B7', color2: '#059669', glow: 'rgba(52,211,153,0.52)', label: '玉蛋', tag: '重 +28' },
-  dragon: { baseValue: 65, weight: 0.58, grabTime: 0.98, color1: '#FCA5A5', color2: '#B91C1C', glow: 'rgba(248,113,113,0.58)', label: '龙蛋', tag: '极重 +65' },
+  golden: { baseValue: 10, weight: 1.0, grabTime: 0.36, color1: '#FFE066', color2: '#D97706', glow: 'rgba(255,212,59,0.52)', label: '金蛋', tag: '轻 +10', desc: '温润流光', minLevel: 1 },
+  jade: { baseValue: 28, weight: 0.7, grabTime: 0.72, color1: '#6EE7B7', color2: '#059669', glow: 'rgba(52,211,153,0.55)', label: '玉蛋', tag: '重 +28', desc: '宫廷翠玉', minLevel: 1 },
+  dragon: { baseValue: 65, weight: 0.58, grabTime: 0.98, color1: '#FCA5A5', color2: '#B91C1C', glow: 'rgba(248,113,113,0.62)', label: '龙蛋', tag: '极重 +65', desc: '赤焰龙鳞', minLevel: 4 },
+  phoenix: { baseValue: 120, weight: 0.5, grabTime: 1.18, color1: '#E9D5FF', color2: '#9333EA', glow: 'rgba(216,180,254,0.68)', label: '凤蛋', tag: '神重 +120', desc: '至尊凤纹', minLevel: 7 },
 };
 
 const LEVEL_ROSTER = [
@@ -35,7 +36,7 @@ const LEVEL_ROSTER = [
 const ZONES = [
   { eggs: [{ tier: 'golden', x: 168, y: 245 }, { tier: 'golden', x: 372, y: 245 }, { tier: 'jade', x: 270, y: 285 }], waypoints: [{ x: 165, y: 405 }, { x: 375, y: 405 }, { x: 375, y: 275 }, { x: 165, y: 275 }], sleepSpot: { x: 270, y: 345 } },
   { eggs: [{ tier: 'golden', x: 145, y: 225 }, { tier: 'jade', x: 270, y: 220 }, { tier: 'jade', x: 395, y: 225 }, { tier: 'dragon', x: 270, y: 300 }], waypoints: [{ x: 150, y: 430 }, { x: 390, y: 430 }, { x: 390, y: 280 }, { x: 150, y: 280 }], sleepSpot: { x: 270, y: 345 } },
-  { eggs: [{ tier: 'jade', x: 145, y: 220 }, { tier: 'jade', x: 395, y: 220 }, { tier: 'dragon', x: 270, y: 215 }, { tier: 'dragon', x: 270, y: 305 }], waypoints: [{ x: 150, y: 440 }, { x: 390, y: 440 }, { x: 390, y: 265 }, { x: 150, y: 265 }], sleepSpot: { x: 270, y: 330 } },
+  { eggs: [{ tier: 'jade', x: 145, y: 220 }, { tier: 'jade', x: 395, y: 220 }, { tier: 'dragon', x: 270, y: 215 }, { tier: 'phoenix', x: 270, y: 305 }], waypoints: [{ x: 150, y: 440 }, { x: 390, y: 440 }, { x: 390, y: 265 }, { x: 150, y: 265 }], sleepSpot: { x: 270, y: 330 } },
 ];
 
 const MAP_THEMES = [
@@ -812,8 +813,15 @@ function update(dt) {
     save.coins += gained;
     save.levelEggs += 1;
     save.totalEggs = (save.totalEggs || 0) + 1;
-    if (!save.eggCounts) save.eggCounts = { golden: 0, jade: 0, dragon: 0 };
+    if (!save.eggCounts) save.eggCounts = { golden: 0, jade: 0, dragon: 0, phoenix: 0 };
+    const wasNewEgg = !save.eggCounts[tier];
     save.eggCounts[tier] = (save.eggCounts[tier] || 0) + 1;
+    if (wasNewEgg) {
+      spawnShockwave(px, py - 24, '#FEF08A', 175, 0.85);
+      spawnShockwave(px, py - 24, '#F59E0B', 130, 0.65);
+      spawnBurst(px, py - 24, '#FDE047', 32);
+      addText(WORLD_W / 2, py - 76, `✨ 图鉴解锁：${EGG_META[tier].label}（${EGG_META[tier].desc}）！`, '#FEF08A', 1.25);
+    }
     carrying.respawnTimer = 3.8;
     carrying.x = carrying.homeX;
     carrying.y = carrying.homeY;
@@ -1011,19 +1019,16 @@ function render() {
     const m = EGG_META[egg.tier];
     const bob = Math.sin(time * 4 + egg.bobOffset) * 3.5;
     ctx.fillStyle = m.glow;
-    ctx.beginPath(); ctx.arc(egg.x, egg.y + bob, 26, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = m.color1;
-    ctx.strokeStyle = '#5C2D12';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.ellipse(egg.x, egg.y + bob, 15, 19, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(egg.x, egg.y + bob, egg.tier === 'phoenix' ? 31 : 26, 0, Math.PI * 2); ctx.fill();
+    drawFancyEgg(ctx, egg.tier, egg.x, egg.y + bob, 15.5, 19.5, time, false);
     // Weight & value badge under egg
     ctx.font = 'bold 10px sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(43,27,20,0.9)';
-    ctx.strokeText(m.tag, egg.x, egg.y + bob + 31);
-    ctx.fillStyle = egg.tier === 'golden' ? '#FEF08A' : egg.tier === 'jade' ? '#6EE7B7' : '#FCA5A5';
-    ctx.fillText(m.tag, egg.x, egg.y + bob + 31);
+    ctx.strokeText(m.tag, egg.x, egg.y + bob + 32);
+    ctx.fillStyle = egg.tier === 'golden' ? '#FEF08A' : egg.tier === 'jade' ? '#6EE7B7' : egg.tier === 'dragon' ? '#FCA5A5' : '#E9D5FF';
+    ctx.fillText(m.tag, egg.x, egg.y + bob + 32);
     if (egg.grabProgress > 0) {
       ctx.strokeStyle = '#10B981'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.arc(egg.x, egg.y, 32, -Math.PI / 2, -Math.PI / 2 + egg.grabProgress * Math.PI * 2); ctx.stroke();
@@ -1160,11 +1165,7 @@ function render() {
   }
 
   if (carrying && !isFlying) {
-    const m = EGG_META[carrying.tier];
-    ctx.fillStyle = m.color1;
-    ctx.strokeStyle = '#5C2D12';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(carrying.x, carrying.y, 10.5, 13.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    drawFancyEgg(ctx, carrying.tier, carrying.x, carrying.y, 11, 14, time, false);
   }
 
   // Speech bubble following the flying fox!
@@ -1399,19 +1400,22 @@ function render() {
     ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#78350F';
     ctx.fillText(`累计偷蛋：${save.totalEggs || 0} 枚  |  最高第 ${save.maxLevel || 1} 关`, WORLD_W / 2, 242);
 
-    // 3 Egg Tier Cards
-    const tiers = [['golden', '金蛋'], ['jade', '玉蛋'], ['dragon', '龙蛋']];
-    tiers.forEach(([key, label], i) => {
-      const cx = 74 + i * 136;
+    // 4 Egg Tier Cards (live jewel eggs or dark silhouettes + lore tags!)
+    const tiers = ['golden', 'jade', 'dragon', 'phoenix'];
+    tiers.forEach((key, i) => {
+      const cx = 64 + i * 104;
       const m = EGG_META[key];
-      ctx.fillStyle = '#FEF3C7'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 2;
-      rr(ctx, cx, 258, 120, 74, 14); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = m.color1; ctx.strokeStyle = '#5C2D12'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(cx + 32, 295, 13, 17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#78350F';
-      ctx.fillText(label, cx + 80, 289);
-      ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#B45309';
-      ctx.fillText(`×${(save.eggCounts && save.eggCounts[key]) || 0}`, cx + 80, 312);
+      const count = (save.eggCounts && save.eggCounts[key]) || 0;
+      const unlocked = count > 0;
+      ctx.fillStyle = unlocked ? (key === 'phoenix' ? '#F3E8FF' : '#FEF3C7') : '#E5E7EB';
+      ctx.strokeStyle = unlocked ? (key === 'phoenix' ? '#9333EA' : key === 'dragon' ? '#DC2626' : '#E7B56B') : '#9CA3AF';
+      ctx.lineWidth = 2;
+      rr(ctx, cx, 256, 98, 86, 13); ctx.fill(); ctx.stroke();
+      drawFancyEgg(ctx, key, cx + 49, 286, 13.5, 17, time, !unlocked);
+      ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = unlocked ? '#78350F' : '#6B7280';
+      ctx.fillText(unlocked ? `${m.label} ×${count}` : `Lv.${m.minLevel}解锁`, cx + 49, 319);
+      ctx.font = '10px sans-serif'; ctx.fillStyle = unlocked ? '#B45309' : '#9CA3AF';
+      ctx.fillText(unlocked ? m.desc : '未收集剪影', cx + 49, 334);
     });
 
     // 3 Map Theme Badges
@@ -1699,6 +1703,60 @@ function drawFoxEvolutionFront(c, tier, t, isScared) {
       }
     }
   }
+}
+
+function drawFancyEgg(c, tier, x, y, rx, ry, t, locked) {
+  c.save();
+  c.translate(x, y);
+  if (locked) {
+    c.fillStyle = '#4B5563'; c.strokeStyle = '#1F2937'; c.lineWidth = 2;
+    c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.font = `bold ${Math.round(rx * 1.1)}px sans-serif`; c.textAlign = 'center'; c.fillStyle = '#D1D5DB';
+    c.fillText('?', 0, rx * 0.42);
+    c.restore();
+    return;
+  }
+  const g = c.createRadialGradient(-rx * 0.35, -ry * 0.35, rx * 0.12, 0, 0, ry * 1.18);
+  if (tier === 'golden') {
+    g.addColorStop(0, '#FFFBEB'); g.addColorStop(0.32, '#FDE047'); g.addColorStop(0.75, '#F59E0B'); g.addColorStop(1, '#92400E');
+  } else if (tier === 'jade') {
+    g.addColorStop(0, '#ECFDF5'); g.addColorStop(0.35, '#6EE7B7'); g.addColorStop(0.75, '#10B981'); g.addColorStop(1, '#065F46');
+  } else if (tier === 'dragon') {
+    g.addColorStop(0, '#FEF08A'); g.addColorStop(0.28, '#F97316'); g.addColorStop(0.68, '#DC2626'); g.addColorStop(1, '#7F1D1D');
+  } else {
+    g.addColorStop(0, '#FFFBEB'); g.addColorStop(0.28, '#F0ABFC'); g.addColorStop(0.66, '#9333EA'); g.addColorStop(1, '#3B0764');
+  }
+  c.fillStyle = g;
+  c.strokeStyle = tier === 'phoenix' ? '#FDE047' : tier === 'dragon' ? '#450A0A' : '#5C2D12';
+  c.lineWidth = tier === 'phoenix' ? 2.6 : 2.2;
+  c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+
+  // Tier-specific decorative craftsmanship
+  if (tier === 'jade') {
+    c.strokeStyle = 'rgba(254,240,138,0.8)'; c.lineWidth = 1.6;
+    c.beginPath(); c.ellipse(0, 1, rx * 0.88, ry * 0.24, 0, 0, Math.PI * 2); c.stroke();
+  } else if (tier === 'dragon') {
+    c.strokeStyle = 'rgba(254,240,138,0.78)'; c.lineWidth = 1.4;
+    for (let r = -1; r <= 1; r++) {
+      c.beginPath(); c.arc(r * rx * 0.38, -2, rx * 0.26, 0.2, Math.PI - 0.2); c.stroke();
+      c.beginPath(); c.arc(r * rx * 0.34, 6, rx * 0.24, 0.2, Math.PI - 0.2); c.stroke();
+    }
+  } else if (tier === 'phoenix') {
+    c.strokeStyle = 'rgba(254,240,138,0.9)'; c.lineWidth = 1.8;
+    c.beginPath(); c.arc(0, 2, rx * 0.65, -Math.PI * 0.75, Math.PI * 0.35); c.stroke();
+    c.beginPath(); c.arc(0, -1, rx * 0.42, Math.PI * 0.25, Math.PI * 1.3); c.stroke();
+    // Orbiting mythic sparkles
+    for (let i = 0; i < 2; i++) {
+      const a = t * 4 + i * Math.PI;
+      c.fillStyle = '#FEF08A';
+      c.beginPath(); c.arc(Math.cos(a) * (rx + 5), Math.sin(a) * (ry * 0.55), 2.5, 0, Math.PI * 2); c.fill();
+    }
+  }
+
+  // Glossy specular oval highlight
+  c.fillStyle = 'rgba(255,255,255,0.68)';
+  c.beginPath(); c.ellipse(-rx * 0.34, -ry * 0.38, rx * 0.24, ry * 0.16, -0.5, 0, Math.PI * 2); c.fill();
+  c.restore();
 }
 
 function drawBtn(b, text, fill, stroke, textCol) {
