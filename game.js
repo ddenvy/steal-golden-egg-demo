@@ -945,40 +945,33 @@ function render() {
   const themeIdx = getThemeIndex(save.level);
   const activeBg = (bgImgs[themeIdx] && bgImgs[themeIdx].width > 0) ? bgImgs[themeIdx] : bgImg;
 
-  // Seamless full-bleed sky & terrace extension (zero upside-down roofs, zero hard seam!)
+  // Seamless full-bleed sky & dock band (zero stretched roofs, zero seams on all 3 maps!)
   if (activeBg.width > 0) {
     const worldTopPx = offsetY + sy * scale;
     const worldBotPx = offsetY + WORLD_H * scale + sy * scale;
     const worldLeftPx = offsetX + sx * scale;
     const worldDrawW = WORLD_W * scale;
     if (worldTopPx > 0) {
-      // Sample ONLY pure sky edge (top 3%) so roofs/gates never mirror upside down
-      const topSrcH = Math.max(6, Math.floor(activeBg.height * 0.03));
-      ctx.drawImage(activeBg, 0, 0, activeBg.width, topSrcH, 0, 0, vw, worldTopPx + 4);
-      const skyTop = themeIdx === 1 ? 'rgba(19,44,58,0.88)' : themeIdx === 2 ? 'rgba(146,104,52,0.72)' : 'rgba(92,74,56,0.68)';
-      const skyMid = themeIdx === 1 ? 'rgba(26,56,74,0.36)' : themeIdx === 2 ? 'rgba(146,104,52,0.28)' : 'rgba(92,74,56,0.24)';
-      const tg = ctx.createLinearGradient(0, 0, 0, worldTopPx + 30);
-      tg.addColorStop(0, skyTop);
-      tg.addColorStop(0.62, skyMid);
+      // Pure smooth sky gradient matched to each map's exact top atmosphere
+      const topSolid = themeIdx === 1 ? '#183546' : themeIdx === 2 ? '#C49A5A' : '#8E795E';
+      const topMid = themeIdx === 1 ? '#204558' : themeIdx === 2 ? '#D8B372' : '#A99476';
+      const tg = ctx.createLinearGradient(0, 0, 0, worldTopPx + 36);
+      tg.addColorStop(0, topSolid);
+      tg.addColorStop(0.68, topMid);
       tg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = tg;
-      ctx.fillRect(0, 0, vw, worldTopPx + 30);
+      ctx.fillRect(0, 0, vw, worldTopPx + 36);
     }
     if (worldBotPx < vh) {
-      // Mirror only flat bottom stone terrace (bottom 5%) smoothly under the dock
-      const botSrcH = Math.max(10, Math.floor(activeBg.height * 0.05));
-      const botH = vh - worldBotPx + 4;
-      ctx.save();
-      ctx.translate(0, worldBotPx);
-      ctx.scale(1, -1);
-      ctx.drawImage(activeBg, 0, activeBg.height - botSrcH, activeBg.width, botSrcH, 0, -botH + 2, vw, botH);
-      ctx.restore();
-      const bg = ctx.createLinearGradient(0, worldBotPx - 24, 0, vh);
-      bg.addColorStop(0, 'rgba(38,24,18,0)');
-      bg.addColorStop(0.42, 'rgba(38,24,18,0.24)');
-      bg.addColorStop(1, 'rgba(38,24,18,0.66)');
+      // Smooth warm courtyard-stone / dark-wood dock gradient under the bottom buttons
+      const botTop = themeIdx === 1 ? '#5F6B6E' : themeIdx === 2 ? '#B59B6F' : '#8F7F6B';
+      const botDeep = themeIdx === 1 ? '#213138' : themeIdx === 2 ? '#4D351E' : '#3E2B1F';
+      const bg = ctx.createLinearGradient(0, worldBotPx - 28, 0, vh);
+      bg.addColorStop(0, 'rgba(0,0,0,0)');
+      bg.addColorStop(0.28, botTop);
+      bg.addColorStop(1, botDeep);
       ctx.fillStyle = bg;
-      ctx.fillRect(0, worldBotPx - 24, vw, vh - worldBotPx + 24);
+      ctx.fillRect(0, worldBotPx - 28, vw, vh - worldBotPx + 28);
     }
     if (worldLeftPx > 0) {
       const stripSrcW = Math.max(8, Math.floor(activeBg.width * 0.04));
