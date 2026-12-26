@@ -257,6 +257,7 @@ let foxVz = 0;
 let foxRot = 0;
 let foxSpin = 0;
 let foxBounces = 0;
+let shareBoostOfferLeft = 0;
 let hitstopTimer = 0;
 let adKind = '';
 let adLeft = 0;
@@ -278,6 +279,7 @@ const BTNS = {
   sound: { x: 490, y: 20, w: 38, h: 34 },
   adSpeed: { x: 18, y: 760 + dockShiftY, w: 246, h: 40 },
   adCoin: { x: 276, y: 760 + dockShiftY, w: 246, h: 40 },
+  shareBoost: { x: 95, y: 712 + dockShiftY, w: 350, h: 38 },
   upgSpeed: { x: 18, y: 808 + dockShiftY, w: 162, h: 58 },
   upgStealth: { x: 189, y: 808 + dockShiftY, w: 162, h: 58 },
   upgValue: { x: 360, y: 808 + dockShiftY, w: 162, h: 58 },
@@ -527,6 +529,22 @@ wx.onTouchStart((e) => {
     if (save.soundOn) bgm.play(); else bgm.pause();
     return;
   }
+  if (shareBoostOfferLeft > 0 && hitBtn(pt.x, pt.y, BTNS.shareBoost)) {
+    shareBoostOfferLeft = 0;
+    const payload = {
+      title: `刚在第${save.level}关被守卫撞飞啦！快来帮我一起偷金蛋~`,
+      imageUrl: 'assets/splash_bg.jpg',
+    };
+    if (typeof wx !== 'undefined' && wx.shareAppMessage) {
+      try { wx.shareAppMessage(payload); } catch (e) {}
+    }
+    speedBoostLeft = Math.max(speedBoostLeft, 10);
+    invulnLeft = Math.max(invulnLeft, 3.5);
+    spawnShockwave(px, py, '#10B981', 120, 0.55);
+    spawnBurst(px, py, '#6EE7B7', 18);
+    addText(px, py - 52, '分享成功！10秒加速+护盾', '#34D399', 1.25);
+    return;
+  }
   if (hitBtn(pt.x, pt.y, BTNS.adSpeed) && speedBoostLeft <= 0) { triggerRewardedAd('speed'); return; }
   if (hitBtn(pt.x, pt.y, BTNS.adCoin) && coinBoostLeft <= 0) { triggerRewardedAd('coins'); return; }
   if (hitBtn(pt.x, pt.y, BTNS.upgSpeed)) {
@@ -627,6 +645,7 @@ function update(dt) {
   if (speedBoostLeft > 0) speedBoostLeft = Math.max(0, speedBoostLeft - dt);
   if (coinBoostLeft > 0) coinBoostLeft = Math.max(0, coinBoostLeft - dt);
   if (invulnLeft > 0) invulnLeft = Math.max(0, invulnLeft - dt);
+  if (shareBoostOfferLeft > 0) shareBoostOfferLeft = Math.max(0, shareBoostOfferLeft - dt);
 
   petals.forEach((pt) => {
     pt.x += (pt.vx + Math.sin(time * 1.6 + pt.rot) * 8) * dt;
@@ -728,6 +747,7 @@ function update(dt) {
         g.y = Math.min(g.y, 440);
       });
       playVoice('return', 0);
+      shareBoostOfferLeft = 6.5;
       spawnShockwave(px, py, '#38BDF8', 95, 0.45);
       addText(px, py - 46, '再来！', '#38BDF8', 1.3);
     }
@@ -1248,6 +1268,11 @@ function render() {
     ctx.fillStyle = '#FFFBEB';
     ctx.beginPath(); ctx.arc(bx + joyVec.x * 26, by + joyVec.y * 26, 15, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1;
+
+    // Non-blocking post-hit viral share offer (free alternative to ads!)
+    if (shareBoostOfferLeft > 0) {
+      drawBtn(BTNS.shareBoost, `分享好友免广告 · 送10s加速 (${Math.ceil(shareBoostOfferLeft)}s)`, '#10B981', '#FEF08A', '#064E3B');
+    }
 
     // Bottom Dock (custom vector icons!)
     drawBtnWithIcon(BTNS.adSpeed, speedBoostLeft > 0 ? 'bolt' : 'video', speedBoostLeft > 0 ? `${Math.ceil(speedBoostLeft)}s` : '2× 速度', '#0284C7', '#FEF08A', '#FFF');
