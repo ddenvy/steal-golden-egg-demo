@@ -945,39 +945,38 @@ function render() {
   const themeIdx = getThemeIndex(save.level);
   const activeBg = (bgImgs[themeIdx] && bgImgs[themeIdx].width > 0) ? bgImgs[themeIdx] : bgImg;
 
-  // Seamless full-bleed mirrored edge extension above/below the world (zero hard seam!)
+  // Seamless full-bleed sky & terrace extension (zero upside-down roofs, zero hard seam!)
   if (activeBg.width > 0) {
     const worldTopPx = offsetY + sy * scale;
     const worldBotPx = offsetY + WORLD_H * scale + sy * scale;
     const worldLeftPx = offsetX + sx * scale;
     const worldDrawW = WORLD_W * scale;
-    const stripSrcH = Math.max(24, Math.floor(activeBg.height * 0.14));
     if (worldTopPx > 0) {
-      // Mirror top strip vertically so row 0 meets row 0 seamlessly (no hard line!)
-      ctx.save();
-      ctx.translate(0, worldTopPx);
-      ctx.scale(1, -1);
-      ctx.drawImage(activeBg, 0, 0, activeBg.width, stripSrcH, 0, -2, vw, worldTopPx + 4);
-      ctx.restore();
-      const tg = ctx.createLinearGradient(0, 0, 0, worldTopPx + 24);
-      tg.addColorStop(0, 'rgba(38,24,18,0.52)');
-      tg.addColorStop(0.65, 'rgba(38,24,18,0.18)');
-      tg.addColorStop(1, 'rgba(38,24,18,0)');
+      // Sample ONLY pure sky edge (top 3%) so roofs/gates never mirror upside down
+      const topSrcH = Math.max(6, Math.floor(activeBg.height * 0.03));
+      ctx.drawImage(activeBg, 0, 0, activeBg.width, topSrcH, 0, 0, vw, worldTopPx + 4);
+      const skyTop = themeIdx === 1 ? 'rgba(19,44,58,0.88)' : themeIdx === 2 ? 'rgba(146,104,52,0.72)' : 'rgba(92,74,56,0.68)';
+      const skyMid = themeIdx === 1 ? 'rgba(26,56,74,0.36)' : themeIdx === 2 ? 'rgba(146,104,52,0.28)' : 'rgba(92,74,56,0.24)';
+      const tg = ctx.createLinearGradient(0, 0, 0, worldTopPx + 30);
+      tg.addColorStop(0, skyTop);
+      tg.addColorStop(0.62, skyMid);
+      tg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = tg;
-      ctx.fillRect(0, 0, vw, worldTopPx + 24);
+      ctx.fillRect(0, 0, vw, worldTopPx + 30);
     }
     if (worldBotPx < vh) {
-      // Mirror bottom strip vertically so bottom edge blends continuously into the stairs!
+      // Mirror only flat bottom stone terrace (bottom 5%) smoothly under the dock
+      const botSrcH = Math.max(10, Math.floor(activeBg.height * 0.05));
       const botH = vh - worldBotPx + 4;
       ctx.save();
       ctx.translate(0, worldBotPx);
       ctx.scale(1, -1);
-      ctx.drawImage(activeBg, 0, activeBg.height - stripSrcH, activeBg.width, stripSrcH, 0, -botH + 2, vw, botH);
+      ctx.drawImage(activeBg, 0, activeBg.height - botSrcH, activeBg.width, botSrcH, 0, -botH + 2, vw, botH);
       ctx.restore();
       const bg = ctx.createLinearGradient(0, worldBotPx - 24, 0, vh);
       bg.addColorStop(0, 'rgba(38,24,18,0)');
-      bg.addColorStop(0.4, 'rgba(38,24,18,0.22)');
-      bg.addColorStop(1, 'rgba(38,24,18,0.62)');
+      bg.addColorStop(0.42, 'rgba(38,24,18,0.24)');
+      bg.addColorStop(1, 'rgba(38,24,18,0.66)');
       ctx.fillStyle = bg;
       ctx.fillRect(0, worldBotPx - 24, vw, vh - worldBotPx + 24);
     }
