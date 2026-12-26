@@ -45,10 +45,25 @@ const MAP_THEMES = [
   { name: '皇宫金殿', shortName: '金殿', src: 'assets/bg_palace_gold.jpg', minLevel: 7, particle: 'ginkgo' },
 ];
 
+const LEVEL_SCENES = [
+  { level: 1, name: '清晨桃花庭', base: 0, tint: 'rgba(255,248,230,0.06)', weather: 'petal' },
+  { level: 2, name: '正午杏花院', base: 0, tint: 'rgba(251,191,36,0.12)', weather: 'pollen' },
+  { level: 3, name: '黄昏落霞庭', base: 0, tint: 'rgba(234,88,12,0.20)', weather: 'maple' },
+  { level: 4, name: '暮色竹影庭', base: 1, tint: 'rgba(30,64,175,0.10)', weather: 'firefly' },
+  { level: 5, name: '月夜萤火院', base: 1, tint: 'rgba(6,78,59,0.18)', weather: 'firefly_bright' },
+  { level: 6, name: '幽蓝雨夜院', base: 1, tint: 'rgba(15,23,42,0.28)', weather: 'rain' },
+  { level: 7, name: '金秋银杏殿', base: 2, tint: 'rgba(245,158,11,0.10)', weather: 'ginkgo' },
+  { level: 8, name: '霜雪玉阶殿', base: 2, tint: 'rgba(186,230,253,0.26)', weather: 'snow' },
+  { level: 9, name: '绯红灯笼殿', base: 2, tint: 'rgba(185,28,28,0.22)', weather: 'ember' },
+  { level: 10, name: '至尊龙辉阁', base: 2, tint: 'rgba(109,40,217,0.22)', weather: 'sparkle' },
+];
+
+function getScene(level) {
+  return LEVEL_SCENES[Math.max(0, Math.min(LEVEL_SCENES.length - 1, (level || 1) - 1))];
+}
+
 function getThemeIndex(level) {
-  if (level >= 7) return 2;
-  if (level >= 4) return 1;
-  return 0;
+  return getScene(level).base;
 }
 
 const VOICE_MAP = {
@@ -849,7 +864,7 @@ function update(dt) {
         bonus,
         wasReplay,
         doubled: false,
-        unlockedMap: nextTheme > prevTheme && nextLevel >= save.maxLevel ? MAP_THEMES[nextTheme].name : null,
+        unlockedMap: nextLevel > clearedLevel && nextLevel >= save.maxLevel ? getScene(nextLevel).name : null,
       };
       phase = 'levelup';
       spawnShockwave(WORLD_W / 2, 340, '#FACC15', 165, 0.7);
@@ -958,9 +973,14 @@ function render() {
   const themeIdx = getThemeIndex(save.level);
   const activeBg = (bgImgs[themeIdx] && bgImgs[themeIdx].width > 0) ? bgImgs[themeIdx] : bgImg;
 
-  // Full-bleed stretched background across entire screen height (zero bands, zero seams!)
+  // Full-bleed stretched background across entire screen height + unique per-level atmosphere!
+  const scene = getScene(save.level);
   if (activeBg.width > 0) {
     ctx.drawImage(activeBg, 0, 0, vw, vh);
+    if (scene.tint) {
+      ctx.fillStyle = scene.tint;
+      ctx.fillRect(0, 0, vw, vh);
+    }
   }
 
   ctx.save();
@@ -1188,18 +1208,41 @@ function render() {
     ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
   });
   ctx.globalAlpha = 1;
-  const themeMode = MAP_THEMES[themeIdx].particle;
+  const weather = scene.weather;
   petals.forEach((pt) => {
-    if (themeMode === 'firefly') {
-      ctx.globalAlpha = 0.45 + 0.5 * Math.sin(time * 4 + pt.rot);
-      ctx.fillStyle = '#BEF264';
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * 0.72, 0, Math.PI * 2); ctx.fill();
+    if (weather === 'firefly' || weather === 'firefly_bright') {
+      const bright = weather === 'firefly_bright';
+      ctx.globalAlpha = (bright ? 0.6 : 0.4) + 0.45 * Math.sin(time * 4.5 + pt.rot);
+      ctx.fillStyle = bright ? '#A7F3D0' : '#BEF264';
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * (bright ? 0.95 : 0.72), 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
-    } else if (themeMode === 'ginkgo') {
-      ctx.fillStyle = 'rgba(250,204,21,0.82)';
+    } else if (weather === 'rain') {
+      ctx.strokeStyle = 'rgba(186,230,253,0.52)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x - 6, pt.y + 18); ctx.stroke();
+    } else if (weather === 'snow') {
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * 0.72, 0, Math.PI * 2); ctx.fill();
+    } else if (weather === 'ember') {
+      ctx.fillStyle = 'rgba(251,146,60,0.85)';
+      const ey = WORLD_H - pt.y;
+      ctx.beginPath(); ctx.arc(pt.x, ey, pt.size * 0.68, 0, Math.PI * 2); ctx.fill();
+    } else if (weather === 'sparkle') {
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(time * 6 + pt.rot);
+      ctx.fillStyle = '#FEF08A';
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * 0.85, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (weather === 'pollen') {
+      ctx.fillStyle = 'rgba(254,243,199,0.72)';
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * 0.65, 0, Math.PI * 2); ctx.fill();
+    } else if (weather === 'maple') {
+      ctx.fillStyle = 'rgba(239,68,68,0.8)';
+      ctx.beginPath(); ctx.ellipse(pt.x, pt.y, pt.size * 1.15, pt.size * 0.62, pt.rot, 0, Math.PI * 2); ctx.fill();
+    } else if (weather === 'ginkgo') {
+      ctx.fillStyle = 'rgba(250,204,21,0.84)';
       ctx.beginPath(); ctx.ellipse(pt.x, pt.y, pt.size * 1.15, pt.size * 0.65, pt.rot, 0, Math.PI * 2); ctx.fill();
     } else {
-      ctx.fillStyle = 'rgba(251,207,232,0.75)';
+      ctx.fillStyle = 'rgba(251,207,232,0.78)';
       ctx.beginPath(); ctx.ellipse(pt.x, pt.y, pt.size, pt.size * 0.55, pt.rot, 0, Math.PI * 2); ctx.fill();
     }
   });
