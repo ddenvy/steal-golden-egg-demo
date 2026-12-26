@@ -278,7 +278,7 @@
         filter: drop-shadow(0 6px 8px rgba(60, 35, 20, 0.25));
       }
     </style>
-    <script type="module" crossorigin src="./assets/index-D9etuiYl.js"></script>
+    <script type="module" crossorigin src="./assets/index-DNYCxwy6.js"></script>
   </head>
   <body>
     <div id="app">
@@ -290,6 +290,7 @@
           <div class="pill pill-level" id="eggs-pill">🥚 <span id="eggs-val">Lv.1 · 0/5</span></div>
           <div class="icon-group">
             <button class="pill-btn" id="btn-lang">中</button>
+            <button class="pill-btn" id="btn-settings">⚙️</button>
             <button class="pill-btn" id="btn-sound">🔊</button>
           </div>
         </div>
@@ -338,6 +339,19 @@
           <p id="caught-sub">看广告立即带蛋复活并冲刺</p>
           <button class="big-btn gold" id="btn-revive">📺 看广告复活</button>
           <button class="big-btn secondary" id="btn-retry">重新开始</button>
+        </div>
+      </div>
+
+      <!-- Settings Overlay (Fixed vs Floating Joystick) -->
+      <div class="overlay hidden" id="overlay-settings">
+        <div class="card">
+          <h2 id="set-title">设置</h2>
+          <p id="set-joy-lbl">摇杆模式</p>
+          <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <button class="big-btn secondary" id="btn-joy-fixed" style="flex:1;margin:0;">固定摇杆</button>
+            <button class="big-btn secondary" id="btn-joy-float" style="flex:1;margin:0;">跟随摇杆</button>
+          </div>
+          <button class="big-btn" id="btn-set-close" style="margin-bottom:0;">确定</button>
         </div>
       </div>
 
