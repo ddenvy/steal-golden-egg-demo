@@ -1116,13 +1116,22 @@ function render() {
   } else {
     ctx.scale(pFacing, 1);
   }
+  // Fox visual evolution tier (grows from BOTH level progression & stat upgrades!)
+  const evoTier = Math.max(save.level || 1, 1 + Math.floor(((save.speedLvl || 0) + (save.stealthLvl || 0) + (save.valueLvl || 0)) / 2));
   const isScared = (isFlying || anyChasing) && foxScaredImg.width > 0;
   const activeFox = isScared ? foxScaredImg : foxImg;
+  const fH = isScared ? (90 + Math.sin(time * 24) * 5) : 74;
+
+  // Back-layer evolution cosmetics (aura, cape, scarf, orbiting orbs)
+  drawFoxEvolutionBack(ctx, evoTier, time, isScared, !isFlying && Math.hypot(joyVec.x, joyVec.y) > 0.08);
+
   if (activeFox.width > 0) {
-    const fH = isScared ? (90 + Math.sin(time * 24) * 5) : 74;
     const fw = (activeFox.width / activeFox.height) * fH;
     ctx.drawImage(activeFox, -fw / 2, isScared ? -fH * 0.58 : -41, fw, fH);
   }
+
+  // Front-layer evolution cosmetics (crown, gem, orbiting golden orbs)
+  drawFoxEvolutionFront(ctx, evoTier, time, isScared);
   ctx.restore();
 
   // Heavy egg sweat indicator when carrying jade/dragon
@@ -1579,6 +1588,117 @@ function drawGameIcon(kind, cx, cy, r) {
     }
   }
   ctx.restore();
+}
+
+function drawFoxEvolutionBack(c, tier, t, isScared, isMoving) {
+  // Tier 5+: radiant golden/jade aura ring behind fox
+  if (tier >= 5) {
+    const r = (isScared ? 44 : 38) + Math.sin(t * 6) * 3.5;
+    const g = c.createRadialGradient(0, -4, 6, 0, -4, r);
+    if (tier >= 10) {
+      g.addColorStop(0, 'rgba(254,240,138,0.62)');
+      g.addColorStop(0.65, 'rgba(239,68,68,0.28)');
+      g.addColorStop(1, 'rgba(239,68,68,0)');
+    } else if (tier >= 8) {
+      g.addColorStop(0, 'rgba(110,231,183,0.52)');
+      g.addColorStop(1, 'rgba(16,185,129,0)');
+    } else {
+      g.addColorStop(0, 'rgba(254,240,138,0.48)');
+      g.addColorStop(1, 'rgba(250,204,21,0)');
+    }
+    c.fillStyle = g;
+    c.beginPath(); c.arc(0, -4, r, 0, Math.PI * 2); c.fill();
+  }
+
+  // Tier 4+: fluttering hero cape (royal crimson at Lv.7+, golden-red at Lv.10+)
+  if (tier >= 4) {
+    const wave = Math.sin(t * (isMoving ? 15 : 6)) * (isMoving ? 9 : 4);
+    c.fillStyle = tier >= 10 ? '#991B1B' : (tier >= 7 ? '#B91C1C' : '#D97706');
+    c.strokeStyle = '#FEF08A';
+    c.lineWidth = tier >= 7 ? 2.2 : 1.5;
+    c.beginPath();
+    c.moveTo(-6, -12);
+    c.quadraticCurveTo(-28, -2 + wave * 0.5, -36 - (isMoving ? 8 : 0), 18 + wave);
+    c.lineTo(-12, 20 + wave * 0.4);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  } else if (tier >= 2) {
+    // Tier 2-3: fluttering golden headband scarf ribbon
+    const wave = Math.sin(t * (isMoving ? 16 : 6)) * 6;
+    c.fillStyle = '#FACC15';
+    c.strokeStyle = '#78350F';
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(-8, -20);
+    c.quadraticCurveTo(-24, -18 + wave, -32, -10 + wave * 1.1);
+    c.lineTo(-28, -4 + wave);
+    c.quadraticCurveTo(-18, -12 + wave * 0.5, -8, -15);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  }
+
+  // Tier 3+: golden speed sparkles near feet while running
+  if (tier >= 3 && isMoving) {
+    for (let i = 0; i < 2; i++) {
+      const sp = (t * 8 + i * 1.6) % 1;
+      c.globalAlpha = (1 - sp) * 0.85;
+      c.fillStyle = '#FEF08A';
+      c.beginPath(); c.arc(-14 - sp * 22, 18 - i * 8 + Math.sin(t * 20 + i) * 3, 3.2 * (1 - sp * 0.5), 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+}
+
+function drawFoxEvolutionFront(c, tier, t, isScared) {
+  const crownY = isScared ? -48 : -40;
+  // Tier 6+: gleaming royal golden crown!
+  if (tier >= 6) {
+    c.save();
+    c.translate(0, crownY);
+    c.fillStyle = '#FACC15';
+    c.strokeStyle = '#78350F';
+    c.lineWidth = 1.8;
+    c.beginPath();
+    c.moveTo(-11, 5);
+    c.lineTo(-13, -6);
+    c.lineTo(-5, 0);
+    c.lineTo(0, -10);
+    c.lineTo(5, 0);
+    c.lineTo(13, -6);
+    c.lineTo(11, 5);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    // Ruby/jade center gem
+    c.fillStyle = tier >= 10 ? '#EF4444' : '#10B981';
+    c.beginPath(); c.arc(0, 1, 2.8, 0, Math.PI * 2); c.fill();
+    c.restore();
+  } else if (tier >= 3) {
+    // Tier 3-5: cute glowing golden headband gem
+    c.fillStyle = tier >= 5 ? '#34D399' : '#38BDF8';
+    c.strokeStyle = '#FFFBEB';
+    c.lineWidth = 1.3;
+    c.beginPath(); c.arc(3, crownY + 13, 3.4, 0, Math.PI * 2); c.fill(); c.stroke();
+  }
+
+  // Tier 8+: orbiting emerald spirit orbs (twin golden mini-eggs at Tier 10!)
+  if (tier >= 8) {
+    const count = tier >= 10 ? 3 : 2;
+    for (let i = 0; i < count; i++) {
+      const a = t * 3.6 + (i * Math.PI * 2) / count;
+      const ox = Math.cos(a) * 33;
+      const oy = -6 + Math.sin(a) * 14;
+      if (tier >= 10) {
+        c.fillStyle = '#FACC15'; c.strokeStyle = '#78350F'; c.lineWidth = 1.4;
+        c.beginPath(); c.ellipse(ox, oy, 4.5, 6, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      } else {
+        c.fillStyle = '#6EE7B7'; c.strokeStyle = '#047857'; c.lineWidth = 1.2;
+        c.beginPath(); c.arc(ox, oy, 4.2, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
+    }
+  }
 }
 
 function drawBtn(b, text, fill, stroke, textCol) {
