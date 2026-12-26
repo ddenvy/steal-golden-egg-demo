@@ -285,7 +285,8 @@ const BTNS = {
   retry: { x: 115, y: 512, w: 310, h: 48 },
   lvlDouble: { x: 110, y: 505, w: 320, h: 56 },
   lvlNext: { x: 110, y: 572, w: 320, h: 48 },
-  hoardClose: { x: 135, y: 632, w: 270, h: 48 },
+  hoardShare: { x: 82, y: 632, w: 184, h: 48 },
+  hoardClose: { x: 280, y: 632, w: 178, h: 48 },
   setFixed: { x: 105, y: 430, w: 158, h: 52 },
   setFloat: { x: 277, y: 430, w: 158, h: 52 },
   setClose: { x: 115, y: 502, w: 310, h: 52 },
@@ -474,6 +475,10 @@ wx.onTouchStart((e) => {
     return;
   }
   if (phase === 'hoard') {
+    if (hitBtn(pt.x, pt.y, BTNS.hoardShare)) {
+      shareAchievement();
+      return;
+    }
     if (hitBtn(pt.x, pt.y, BTNS.hoardClose)) {
       phase = 'playing';
       return;
@@ -526,17 +531,31 @@ wx.onTouchStart((e) => {
   if (hitBtn(pt.x, pt.y, BTNS.adCoin) && coinBoostLeft <= 0) { triggerRewardedAd('coins'); return; }
   if (hitBtn(pt.x, pt.y, BTNS.upgSpeed)) {
     const c = upgradeCost(50, save.speedLvl);
-    if (save.coins >= c) { save.coins -= c; save.speedLvl++; persist(); spawnBurst(px, py, '#34D399', 14); }
+    if (save.coins >= c) {
+      save.coins -= c; save.speedLvl++; persist();
+      spawnBurst(px, py, '#38BDF8', 14);
+      addText(px, py - 46, '移速 +18!', '#38BDF8', 1.2);
+    }
     return;
   }
   if (hitBtn(pt.x, pt.y, BTNS.upgStealth)) {
     const c = upgradeCost(55, save.stealthLvl);
-    if (save.coins >= c) { save.coins -= c; save.stealthLvl++; persist(); spawnBurst(px, py, '#34D399', 14); }
+    if (save.coins >= c) {
+      save.coins -= c; save.stealthLvl++; persist();
+      spawnShockwave(px, py, '#60A5FA', 95, 0.5);
+      spawnBurst(px, py, '#93C5FD', 16);
+      const pct = Math.min(45, Math.round(save.stealthLvl * 7.5));
+      addText(px, py - 48, `视野-${pct}% · 偷蛋更快!`, '#93C5FD', 1.15);
+    }
     return;
   }
   if (hitBtn(pt.x, pt.y, BTNS.upgValue)) {
     const c = upgradeCost(70, save.valueLvl);
-    if (save.coins >= c) { save.coins -= c; save.valueLvl++; persist(); spawnBurst(px, py, '#34D399', 14); }
+    if (save.coins >= c) {
+      save.coins -= c; save.valueLvl++; persist();
+      spawnBurst(px, py, '#FACC15', 14);
+      addText(px, py - 46, `蛋价 +35%!`, '#FACC15', 1.2);
+    }
     return;
   }
 
@@ -1233,9 +1252,10 @@ function render() {
     // Bottom Dock (custom vector icons!)
     drawBtnWithIcon(BTNS.adSpeed, speedBoostLeft > 0 ? 'bolt' : 'video', speedBoostLeft > 0 ? `${Math.ceil(speedBoostLeft)}s` : '2× 速度', '#0284C7', '#FEF08A', '#FFF');
     drawBtnWithIcon(BTNS.adCoin, coinBoostLeft > 0 ? 'coin' : 'video', coinBoostLeft > 0 ? `${Math.ceil(coinBoostLeft)}s` : '2× 金币', '#D97706', '#FEF08A', '#451A03');
-    drawUpg(BTNS.upgSpeed, 'bolt', '速度', save.speedLvl, upgradeCost(50, save.speedLvl));
-    drawUpg(BTNS.upgStealth, 'paw', '潜行', save.stealthLvl, upgradeCost(55, save.stealthLvl));
-    drawUpg(BTNS.upgValue, 'ingot', '价值', save.valueLvl, upgradeCost(70, save.valueLvl));
+    drawUpg(BTNS.upgSpeed, 'bolt', '速度', save.speedLvl, upgradeCost(50, save.speedLvl), `+${save.speedLvl * 18}`);
+    const vCut = Math.min(45, Math.round(save.stealthLvl * 7.5));
+    drawUpg(BTNS.upgStealth, 'paw', '潜行', save.stealthLvl, upgradeCost(55, save.stealthLvl), `视野-${vCut}%`);
+    drawUpg(BTNS.upgValue, 'ingot', '价值', save.valueLvl, upgradeCost(70, save.valueLvl), `+${save.valueLvl * 35}%`);
   }
 
   // Animated Loading Splash Screen (full-bleed key art + Ken Burns + golden bar!)
@@ -1442,6 +1462,7 @@ function render() {
       }
     });
 
+    drawBtn(BTNS.hoardShare, '分享战绩', '#0284C7', '#FEF08A', '#FFFBEB');
     drawBtn(BTNS.hoardClose, '关闭', '#DC2626', '#7F1D1D', '#FFFBEB');
   }
 
@@ -1584,7 +1605,7 @@ function drawBtnWithIcon(b, iconKind, text, fill, stroke, textCol) {
   ctx.fillText(text, b.x + b.w / 2 + 10, b.y + b.h / 2 + 5);
 }
 
-function drawUpg(b, iconKind, label, lvl, cost) {
+function drawUpg(b, iconKind, label, lvl, cost, statText) {
   ctx.globalAlpha = save.coins >= cost ? 1 : 0.56;
   ctx.fillStyle = 'rgba(75,43,24,0.94)'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 2;
   rr(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill(); ctx.stroke();
@@ -1592,11 +1613,46 @@ function drawUpg(b, iconKind, label, lvl, cost) {
   ctx.textAlign = 'left';
   ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#FFFBEB'; ctx.fillText(label, b.x + b.w / 2 - 10, b.y + 19);
   ctx.textAlign = 'center';
-  ctx.font = '11px sans-serif'; ctx.fillStyle = '#FDE68A'; ctx.fillText(`Lv.${lvl + 1}`, b.x + b.w / 2, b.y + 34);
+  ctx.font = '10px sans-serif'; ctx.fillStyle = '#FDE68A'; ctx.fillText(`Lv.${lvl + 1}${statText ? ' · ' + statText : ''}`, b.x + b.w / 2, b.y + 34);
   drawGameIcon('coin', b.x + b.w / 2 - 18, b.y + 46, 6.2);
   ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#4ADE80'; ctx.textAlign = 'left';
   ctx.fillText(`${cost}`, b.x + b.w / 2 - 7, b.y + 50);
   ctx.globalAlpha = 1;
+}
+
+// WeChat Mini-Game Share Card (Moments + Friends!)
+function getSharePayload() {
+  const eggsCount = save.totalEggs || 0;
+  const maxLv = save.maxLevel || 1;
+  const dragons = (save.eggCounts && save.eggCounts.dragon) || 0;
+  const dragonPart = dragons > 0 ? `，还抢到 ${dragons} 枚龙蛋` : '';
+  return {
+    title: `我在《小狐狸偷金蛋》闯到第${maxLv}关，已偷 ${eggsCount} 枚蛋${dragonPart}！敢来挑战吗？`,
+    imageUrl: 'assets/splash_bg.jpg',
+  };
+}
+
+function shareAchievement() {
+  const payload = getSharePayload();
+  if (typeof wx !== 'undefined' && wx.shareAppMessage) {
+    try {
+      wx.shareAppMessage(payload);
+      return;
+    } catch (e) {}
+  }
+  addText(WORLD_W / 2, 598, '微信内可一键转发好友！', '#FEF08A', 1.15);
+}
+
+if (typeof wx !== 'undefined') {
+  if (wx.showShareMenu) {
+    try { wx.showShareMenu({ withShareTicket: true, menus: ['shareAppMessage', 'shareTimeline'] }); } catch (e) {}
+  }
+  if (wx.onShareAppMessage) {
+    try { wx.onShareAppMessage(() => getSharePayload()); } catch (e) {}
+  }
+  if (wx.onShareTimeline) {
+    try { wx.onShareTimeline(() => getSharePayload()); } catch (e) {}
+  }
 }
 
 ensureBgm();
