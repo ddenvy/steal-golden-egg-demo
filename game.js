@@ -46,16 +46,16 @@ const MAP_THEMES = [
 ];
 
 const LEVEL_SCENES = [
-  { level: 1, name: '清晨桃花庭', base: 0, tint: 'rgba(255,248,230,0.06)', weather: 'petal' },
-  { level: 2, name: '正午杏花院', base: 0, tint: 'rgba(251,191,36,0.12)', weather: 'pollen' },
-  { level: 3, name: '黄昏落霞庭', base: 0, tint: 'rgba(234,88,12,0.20)', weather: 'maple' },
-  { level: 4, name: '暮色竹影庭', base: 1, tint: 'rgba(30,64,175,0.10)', weather: 'firefly' },
-  { level: 5, name: '月夜萤火院', base: 1, tint: 'rgba(6,78,59,0.18)', weather: 'firefly_bright' },
-  { level: 6, name: '幽蓝雨夜院', base: 1, tint: 'rgba(15,23,42,0.28)', weather: 'rain' },
-  { level: 7, name: '金秋银杏殿', base: 2, tint: 'rgba(245,158,11,0.10)', weather: 'ginkgo' },
-  { level: 8, name: '霜雪玉阶殿', base: 2, tint: 'rgba(186,230,253,0.26)', weather: 'snow' },
-  { level: 9, name: '绯红灯笼殿', base: 2, tint: 'rgba(185,28,28,0.22)', weather: 'ember' },
-  { level: 10, name: '至尊龙辉阁', base: 2, tint: 'rgba(109,40,217,0.22)', weather: 'sparkle' },
+  { level: 1, name: '清晨桃花庭', base: 0, src: 'assets/bg_courtyard.jpg', weather: 'petal' },
+  { level: 2, name: '正午杏花院', base: 0, src: 'maps/bg_lv2.jpg', weather: 'pollen' },
+  { level: 3, name: '黄昏落霞庭', base: 0, src: 'maps/bg_lv3.jpg', weather: 'maple' },
+  { level: 4, name: '暮色竹影庭', base: 1, src: 'assets/bg_bamboo_night.jpg', weather: 'firefly' },
+  { level: 5, name: '月夜萤火院', base: 1, src: 'maps/bg_lv5.jpg', weather: 'firefly_bright' },
+  { level: 6, name: '幽蓝雨夜院', base: 1, src: 'maps/bg_lv6.jpg', weather: 'rain' },
+  { level: 7, name: '金秋银杏殿', base: 2, src: 'assets/bg_palace_gold.jpg', weather: 'ginkgo' },
+  { level: 8, name: '霜雪玉阶殿', base: 2, src: 'maps/bg_lv8.jpg', weather: 'snow' },
+  { level: 9, name: '绯红灯笼殿', base: 2, src: 'maps/bg_lv9.jpg', weather: 'ember' },
+  { level: 10, name: '至尊龙辉阁', base: 2, src: 'maps/bg_lv10.jpg', weather: 'sparkle' },
 ];
 
 function getScene(level) {
@@ -154,6 +154,38 @@ function loadImg(src) {
 
 const bgImgs = MAP_THEMES.map((t) => loadImg(t.src));
 const bgImg = bgImgs[0];
+const levelBgImgs = new Array(LEVEL_SCENES.length).fill(null);
+function initSubpackageMaps() {
+  LEVEL_SCENES.forEach((sc, i) => {
+    if (sc.src.indexOf('assets/') === 0) levelBgImgs[i] = loadImg(sc.src);
+  });
+  if (typeof wx !== 'undefined' && wx.loadSubpackage) {
+    try {
+      wx.loadSubpackage({
+        name: 'maps',
+        success: () => {
+          LEVEL_SCENES.forEach((sc, i) => {
+            if (sc.src.indexOf('maps/') === 0) levelBgImgs[i] = loadImg(sc.src);
+          });
+        },
+        fail: () => {
+          LEVEL_SCENES.forEach((sc, i) => {
+            if (sc.src.indexOf('maps/') === 0) levelBgImgs[i] = loadImg(sc.src);
+          });
+        },
+      });
+    } catch (e) {
+      LEVEL_SCENES.forEach((sc, i) => {
+        if (sc.src.indexOf('maps/') === 0) levelBgImgs[i] = loadImg(sc.src);
+      });
+    }
+  } else {
+    LEVEL_SCENES.forEach((sc, i) => {
+      if (sc.src.indexOf('maps/') === 0) levelBgImgs[i] = loadImg(sc.src);
+    });
+  }
+}
+initSubpackageMaps();
 const splashBg = loadImg('assets/splash_bg.jpg');
 const foxImg = loadImg('assets/sprite_fox.png');
 const foxScaredImg = loadImg('assets/sprite_fox_scared.png');
@@ -970,17 +1002,14 @@ function render() {
   const sx = (Math.random() - 0.5) * shake;
   const sy = (Math.random() - 0.5) * shake;
 
-  const themeIdx = getThemeIndex(save.level);
-  const activeBg = (bgImgs[themeIdx] && bgImgs[themeIdx].width > 0) ? bgImgs[themeIdx] : bgImg;
-
-  // Full-bleed stretched background across entire screen height + unique per-level atmosphere!
   const scene = getScene(save.level);
+  const themeIdx = scene.base;
+  const lvImg = levelBgImgs[scene.level - 1];
+  const activeBg = (lvImg && lvImg.width > 0) ? lvImg : ((bgImgs[themeIdx] && bgImgs[themeIdx].width > 0) ? bgImgs[themeIdx] : bgImg);
+
+  // Full-bleed stretched unique courtyard illustration for every single level (no fake filters!)
   if (activeBg.width > 0) {
     ctx.drawImage(activeBg, 0, 0, vw, vh);
-    if (scene.tint) {
-      ctx.fillStyle = scene.tint;
-      ctx.fillRect(0, 0, vw, vh);
-    }
   }
 
   ctx.save();
