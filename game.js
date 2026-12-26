@@ -1,0 +1,1603 @@
+// 小狐狸偷金蛋 — WeChat Mini-Game (Pure IAA, zero server, zero DOM)
+const SAVE_KEY = 'steal_golden_egg_wx_v1';
+const REWARDED_AD_UNIT_ID = ''; // Paste real WeChat Traffic Master adUnitId later
+
+const WORLD_W = 540;
+const WORLD_H = 880;
+const SAFE_ZONE_Y = 710;
+const SAFE_BOX = { x: 56, y: SAFE_ZONE_Y - 12, w: WORLD_W - 112, h: 68 };
+function isInSafeZone(x, y) {
+  return (y + 22) >= SAFE_BOX.y;
+}
+const WALL_PAD = 26;
+const EGGS_PER_LEVEL = 5;
+const SPRITE_FACES_LEFT = { dachshund: true };
+
+const EGG_META = {
+  golden: { baseValue: 10, weight: 1.0, grabTime: 0.36, color1: '#FFE066', color2: '#D97706', glow: 'rgba(255,212,59,0.48)', label: '金蛋', tag: '轻 +10' },
+  jade: { baseValue: 28, weight: 0.7, grabTime: 0.72, color1: '#6EE7B7', color2: '#059669', glow: 'rgba(52,211,153,0.52)', label: '玉蛋', tag: '重 +28' },
+  dragon: { baseValue: 65, weight: 0.58, grabTime: 0.98, color1: '#FCA5A5', color2: '#B91C1C', glow: 'rgba(248,113,113,0.58)', label: '龙蛋', tag: '极重 +65' },
+};
+
+const LEVEL_ROSTER = [
+  { level: 1, name: '小巴哥', sprite: 'pug', sizePx: 58, radius: 16, speed: 44, chaseSpeed: 112, visionRange: 110, visionAngleDeg: 50, sleepSec: 5.0, extraPugs: 0, coinMult: 1.0 },
+  { level: 2, name: '小柯基', sprite: 'corgi', sizePx: 66, radius: 18, speed: 62, chaseSpeed: 188, visionRange: 122, visionAngleDeg: 54, sleepSec: 4.0, extraPugs: 0, coinMult: 1.1 },
+  { level: 3, name: '柴犬守卫', sprite: 'shiba', sizePx: 72, radius: 20, speed: 74, chaseSpeed: 208, visionRange: 130, visionAngleDeg: 56, sleepSec: 3.5, extraPugs: 0, coinMult: 1.2 },
+  { level: 4, name: '比熊护卫', sprite: 'bichon', sizePx: 78, radius: 21, speed: 84, chaseSpeed: 224, visionRange: 136, visionAngleDeg: 58, sleepSec: 3.0, extraPugs: 0, coinMult: 1.35 },
+  { level: 5, name: '腊肠队长', sprite: 'dachshund', sizePx: 82, radius: 22, speed: 92, chaseSpeed: 238, visionRange: 142, visionAngleDeg: 60, sleepSec: 2.6, extraPugs: 1, coinMult: 1.5 },
+  { level: 6, name: '二哈校尉', sprite: 'husky', sizePx: 88, radius: 24, speed: 100, chaseSpeed: 252, visionRange: 148, visionAngleDeg: 62, sleepSec: 2.3, extraPugs: 1, coinMult: 1.65 },
+  { level: 7, name: '沙皮护法', sprite: 'sharpei', sizePx: 92, radius: 25, speed: 108, chaseSpeed: 266, visionRange: 152, visionAngleDeg: 64, sleepSec: 2.0, extraPugs: 1, coinMult: 1.85 },
+  { level: 8, name: '松狮都统', sprite: 'chow', sizePx: 98, radius: 27, speed: 116, chaseSpeed: 280, visionRange: 158, visionAngleDeg: 66, sleepSec: 1.8, extraPugs: 1, coinMult: 2.05 },
+  { level: 9, name: '藏獒将军', sprite: 'mastiff', sizePx: 106, radius: 29, speed: 124, chaseSpeed: 294, visionRange: 164, visionAngleDeg: 68, sleepSec: 1.6, extraPugs: 2, coinMult: 2.3 },
+  { level: 10, name: '熊猫大将军', sprite: 'panda', sizePx: 120, radius: 32, speed: 132, chaseSpeed: 310, visionRange: 172, visionAngleDeg: 72, sleepSec: 1.4, extraPugs: 2, coinMult: 2.6 },
+];
+
+const ZONES = [
+  { eggs: [{ tier: 'golden', x: 168, y: 245 }, { tier: 'golden', x: 372, y: 245 }, { tier: 'jade', x: 270, y: 285 }], waypoints: [{ x: 165, y: 405 }, { x: 375, y: 405 }, { x: 375, y: 275 }, { x: 165, y: 275 }], sleepSpot: { x: 270, y: 345 } },
+  { eggs: [{ tier: 'golden', x: 145, y: 225 }, { tier: 'jade', x: 270, y: 220 }, { tier: 'jade', x: 395, y: 225 }, { tier: 'dragon', x: 270, y: 300 }], waypoints: [{ x: 150, y: 430 }, { x: 390, y: 430 }, { x: 390, y: 280 }, { x: 150, y: 280 }], sleepSpot: { x: 270, y: 345 } },
+  { eggs: [{ tier: 'jade', x: 145, y: 220 }, { tier: 'jade', x: 395, y: 220 }, { tier: 'dragon', x: 270, y: 215 }, { tier: 'dragon', x: 270, y: 305 }], waypoints: [{ x: 150, y: 440 }, { x: 390, y: 440 }, { x: 390, y: 265 }, { x: 150, y: 265 }], sleepSpot: { x: 270, y: 330 } },
+];
+
+const MAP_THEMES = [
+  { name: '春日桃花庭', shortName: '桃花庭', src: 'assets/bg_courtyard.jpg', minLevel: 1, particle: 'petal' },
+  { name: '夏夜竹影庭', shortName: '竹影庭', src: 'assets/bg_bamboo_night.jpg', minLevel: 4, particle: 'firefly' },
+  { name: '皇宫金殿', shortName: '金殿', src: 'assets/bg_palace_gold.jpg', minLevel: 7, particle: 'ginkgo' },
+];
+
+function getThemeIndex(level) {
+  if (level >= 7) return 2;
+  if (level >= 4) return 1;
+  return 0;
+}
+
+const VOICE_MAP = {
+  help: { text: '救命啊！快松手啊！', src: 'assets/catch_help.mp3' },
+  ouch: { text: '哎哟！哎哟好痛！别打啦！', src: 'assets/catch_ouch.mp3' },
+  return: { text: '可恶！我一定会回来的！', src: 'assets/catch_return.mp3' },
+};
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function dist(ax, ay, bx, by) {
+  return Math.hypot(bx - ax, by - ay);
+}
+
+function upgradeCost(base, level) {
+  return Math.round(base * Math.pow(1.85, level));
+}
+
+function getLevelDef(level) {
+  return LEVEL_ROSTER[Math.max(0, Math.min(LEVEL_ROSTER.length - 1, level - 1))];
+}
+
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// WeChat canvas & viewport
+const canvas = wx.createCanvas();
+const ctx = canvas.getContext('2d');
+const sys = wx.getSystemInfoSync();
+const dpr = Math.min(sys.pixelRatio || 1, 2);
+const vw = sys.windowWidth;
+const vh = sys.windowHeight;
+canvas.width = Math.floor(vw * dpr);
+canvas.height = Math.floor(vh * dpr);
+ctx.scale(dpr, dpr);
+
+const scale = Math.min(vw / WORLD_W, vh / WORLD_H);
+const offsetX = (vw - WORLD_W * scale) / 2;
+const offsetY = (vh - WORLD_H * scale) / 2;
+const safeBottomPx = (sys.safeArea && sys.safeArea.bottom) ? Math.max(0, vh - sys.safeArea.bottom) : 0;
+const dockShiftY = Math.max(0, (vh - safeBottomPx - 12 - (offsetY + 866 * scale)) / scale);
+const FIXED_JOY = { x: WORLD_W - 76, y: 760 + dockShiftY - 62 };
+
+function toWorld(sx, sy) {
+  return { x: (sx - offsetX) / scale, y: (sy - offsetY) / scale };
+}
+
+// Persistence
+function loadSave() {
+  const defaults = {
+    coins: 0, level: 1, levelEggs: 0, maxLevel: 1,
+    totalEggs: 0, eggCounts: { golden: 0, jade: 0, dragon: 0 },
+    speedLvl: 0, stealthLvl: 0, valueLvl: 0,
+    soundOn: true, joystickMode: 'fixed',
+  };
+  try {
+    const raw = wx.getStorageSync(SAVE_KEY);
+    if (raw && typeof raw === 'object') {
+      const merged = Object.assign(defaults, raw);
+      merged.eggCounts = Object.assign({ golden: 0, jade: 0, dragon: 0 }, raw.eggCounts || {});
+      merged.maxLevel = Math.max(merged.maxLevel || 1, merged.level || 1);
+      return merged;
+    }
+  } catch (e) {}
+  return defaults;
+}
+
+let save = loadSave();
+function persist() {
+  try { wx.setStorageSync(SAVE_KEY, save); } catch (e) {}
+}
+
+// Assets
+function loadImg(src) {
+  const img = wx.createImage();
+  img.src = src;
+  return img;
+}
+
+const bgImgs = MAP_THEMES.map((t) => loadImg(t.src));
+const bgImg = bgImgs[0];
+const splashBg = loadImg('assets/splash_bg.jpg');
+const foxImg = loadImg('assets/sprite_fox.png');
+const foxScaredImg = loadImg('assets/sprite_fox_scared.png');
+const chestImg = loadImg('assets/sprite_chest.png');
+const guardImgs = {};
+LEVEL_ROSTER.forEach((d) => {
+  guardImgs[d.sprite] = loadImg(`assets/sprite_${d.sprite}.png`);
+});
+
+// Audio (WeChat InnerAudioContext)
+const bgm = wx.createInnerAudioContext();
+bgm.src = 'assets/bgm.mp3';
+bgm.loop = true;
+bgm.volume = 0.14;
+const hitSfx = wx.createInnerAudioContext();
+hitSfx.src = 'assets/hit_whack.mp3';
+hitSfx.volume = 0.85;
+function playHitSfx() {
+  if (!save.soundOn) return;
+  try {
+    hitSfx.stop();
+    hitSfx.seek(0);
+    hitSfx.play();
+  } catch (e) {}
+}
+let bgmStarted = false;
+let lastVoiceAt = 0;
+let activeVoice = null;
+let activeVoiceTimer = null;
+
+function ensureBgm() {
+  if (!save.soundOn) return;
+  if (!bgmStarted) {
+    bgmStarted = true;
+    try { bgm.play(); } catch (e) {}
+  } else {
+    try { bgm.play(); } catch (e) {}
+  }
+}
+
+function stopActiveVoice() {
+  if (activeVoiceTimer) { clearTimeout(activeVoiceTimer); activeVoiceTimer = null; }
+  if (activeVoice) {
+    try { activeVoice.stop(); } catch (e) {}
+    try { activeVoice.destroy(); } catch (e) {}
+    activeVoice = null;
+  }
+}
+
+function playVoice(kind, cooldownMs) {
+  const info = VOICE_MAP[kind];
+  const now = Date.now();
+  if (cooldownMs && now - lastVoiceAt < cooldownMs) return info.text;
+  lastVoiceAt = now;
+  if (save.soundOn) {
+    stopActiveVoice();
+    try {
+      bgm.volume = 0.07;
+      const v = wx.createInnerAudioContext();
+      activeVoice = v;
+      v.src = info.src;
+      v.volume = 0.58;
+      const restore = () => {
+        if (activeVoice === v) {
+          activeVoice = null;
+          if (activeVoiceTimer) { clearTimeout(activeVoiceTimer); activeVoiceTimer = null; }
+          bgm.volume = 0.14;
+        }
+        try { v.destroy(); } catch (e) {}
+      };
+      v.onEnded(restore);
+      v.onError(restore);
+      v.play();
+      activeVoiceTimer = setTimeout(restore, 6500);
+    } catch (e) {
+      bgm.volume = 0.14;
+    }
+  }
+  return info.text;
+}
+
+// Game State
+let phase = 'splash'; // splash | title | playing | brawl | caught | levelup | hoard | settings | ad
+let splashProgress = 0;
+let px = WORLD_W / 2;
+let py = SAFE_ZONE_Y + 52;
+let pFacing = 1;
+let walkAnim = 0;
+let stepDist = 0;
+let stepSide = 1;
+let carrying = null;
+let eggs = [];
+let guards = [];
+let particles = [];
+let shockwaves = [];
+let footsteps = [];
+let texts = [];
+let petals = [];
+let shake = 0;
+let time = 0;
+let speedBoostLeft = 0;
+let coinBoostLeft = 0;
+let invulnLeft = 0;
+let reviveUsed = false;
+let deliveredFlash = 0;
+let alertFlash = 0;
+let brawlTimer = 0;
+let brawlX = 0;
+let brawlY = 0;
+let brawlGuardId = 0;
+let brawlLine = '';
+let catchVoiceToggle = 0;
+let foxVx = 0;
+let foxVy = 0;
+let foxZ = 0;
+let foxVz = 0;
+let foxRot = 0;
+let foxSpin = 0;
+let foxBounces = 0;
+let hitstopTimer = 0;
+let adKind = '';
+let adLeft = 0;
+let adTimer = null;
+let levelClearInfo = null; // { clearedLevel, bonus, doubled, unlockedMap, nextLevel }
+
+// Joystick
+let joyActive = false;
+let joyId = null;
+let joyOrigin = { x: FIXED_JOY.x, y: FIXED_JOY.y };
+let joyVec = { x: 0, y: 0 };
+
+// Button hitboxes (world coordinates)
+const BTNS = {
+  play: { x: 115, y: 500, w: 310, h: 66 },
+  levelPill: { x: 136, y: 20, w: 256, h: 34 },
+  hoard: { x: 402, y: 20, w: 38, h: 34 },
+  langSet: { x: 446, y: 20, w: 38, h: 34 },
+  sound: { x: 490, y: 20, w: 38, h: 34 },
+  adSpeed: { x: 18, y: 760 + dockShiftY, w: 246, h: 40 },
+  adCoin: { x: 276, y: 760 + dockShiftY, w: 246, h: 40 },
+  upgSpeed: { x: 18, y: 808 + dockShiftY, w: 162, h: 58 },
+  upgStealth: { x: 189, y: 808 + dockShiftY, w: 162, h: 58 },
+  upgValue: { x: 360, y: 808 + dockShiftY, w: 162, h: 58 },
+  revive: { x: 115, y: 440, w: 310, h: 58 },
+  retry: { x: 115, y: 512, w: 310, h: 48 },
+  lvlDouble: { x: 110, y: 505, w: 320, h: 56 },
+  lvlNext: { x: 110, y: 572, w: 320, h: 48 },
+  hoardClose: { x: 135, y: 632, w: 270, h: 48 },
+  setFixed: { x: 105, y: 430, w: 158, h: 52 },
+  setFloat: { x: 277, y: 430, w: 158, h: 52 },
+  setClose: { x: 115, y: 502, w: 310, h: 52 },
+};
+
+function hitBtn(wxPt, wyPt, b) {
+  return wxPt >= b.x && wxPt <= b.x + b.w && wyPt >= b.y && wyPt <= b.y + b.h;
+}
+
+for (let i = 0; i < 16; i++) {
+  petals.push({ x: Math.random() * WORLD_W, y: Math.random() * WORLD_H, vx: -14 - Math.random() * 14, vy: 18 + Math.random() * 18, rot: Math.random() * Math.PI * 2, size: 3.5 + Math.random() * 3 });
+}
+
+function loadLevel() {
+  const zIdx = Math.min(ZONES.length - 1, Math.floor((save.level - 1) / 3));
+  const z = ZONES[zIdx];
+  const ldef = getLevelDef(save.level);
+  px = WORLD_W / 2;
+  py = SAFE_ZONE_Y + 52;
+  carrying = null;
+  reviveUsed = false;
+  foxVx = 0; foxVy = 0; foxZ = 0; foxVz = 0; foxRot = 0; foxSpin = 0; foxBounces = 0; hitstopTimer = 0;
+  particles = [];
+  footsteps = [];
+  texts = [];
+
+  eggs = z.eggs.map((e, i) => ({
+    id: i,
+    tier: e.tier,
+    x: e.x,
+    y: e.y,
+    homeX: e.x,
+    homeY: e.y,
+    value: EGG_META[e.tier].baseValue,
+    weight: EGG_META[e.tier].weight,
+    grabProgress: 0,
+    respawnTimer: 0,
+    bobOffset: i * 1.7,
+  }));
+
+  guards = [{
+    id: 0,
+    x: z.sleepSpot.x,
+    y: z.sleepSpot.y,
+    angle: Math.PI / 2,
+    radius: ldef.radius,
+    speed: ldef.speed,
+    chaseSpeed: ldef.chaseSpeed,
+    visionRange: ldef.visionRange,
+    visionAngle: (ldef.visionAngleDeg * Math.PI) / 180,
+    state: save.level <= 7 ? 'sleep' : 'patrol',
+    stateTimer: ldef.sleepSec,
+    waypoints: z.waypoints,
+    wpIndex: 0,
+    sprite: ldef.sprite,
+    sizePx: ldef.sizePx,
+  }];
+
+  if (ldef.extraPugs >= 1) {
+    guards.push({
+      id: 1, x: 155, y: 445, angle: 0, radius: 17,
+      speed: Math.max(44, ldef.speed * 0.76), chaseSpeed: Math.max(92, ldef.chaseSpeed * 0.78),
+      visionRange: ldef.visionRange * 0.82, visionAngle: (54 * Math.PI) / 180,
+      state: 'patrol', stateTimer: 0,
+      waypoints: [{ x: 140, y: 445 }, { x: 400, y: 445 }], wpIndex: 1, sprite: 'pug', sizePx: 54,
+    });
+  }
+  if (ldef.extraPugs >= 2) {
+    guards.push({
+      id: 2, x: 385, y: 545, angle: Math.PI, radius: 18,
+      speed: Math.max(50, ldef.speed * 0.82), chaseSpeed: Math.max(100, ldef.chaseSpeed * 0.82),
+      visionRange: ldef.visionRange * 0.84, visionAngle: (56 * Math.PI) / 180,
+      state: 'patrol', stateTimer: 0,
+      waypoints: [{ x: 395, y: 545 }, { x: 145, y: 545 }], wpIndex: 1, sprite: 'pug', sizePx: 54,
+    });
+  }
+}
+
+loadLevel();
+
+function spawnBurst(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const spd = 60 + Math.random() * 140;
+    particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.45 + Math.random() * 0.3, maxLife: 0.75, size: 4 + Math.random() * 4, color });
+  }
+}
+
+function spawnShockwave(x, y, color, maxR, life) {
+  shockwaves.push({ x, y, r: 10, maxR, color, life, maxLife: life });
+}
+
+function addText(x, y, text, color, sc) {
+  texts.push({ x, y, vy: -42, text, color, life: 1.0, maxLife: 1.0, scale: sc || 1 });
+}
+
+function triggerRewardedAd(kind) {
+  adKind = kind;
+  if (REWARDED_AD_UNIT_ID && wx.createRewardedVideoAd) {
+    const videoAd = wx.createRewardedVideoAd({ adUnitId: REWARDED_AD_UNIT_ID });
+    videoAd.onClose((res) => {
+      if (res && res.isEnded) applyAdReward(kind);
+    });
+    videoAd.load().then(() => videoAd.show()).catch(() => applyAdReward(kind));
+    return;
+  }
+  // Demo 2s preview until Traffic Master adUnitId is added
+  phase = 'ad';
+  adLeft = 2;
+  bgm.pause();
+  if (adTimer) clearInterval(adTimer);
+  adTimer = setInterval(() => {
+    adLeft -= 1;
+    if (adLeft <= 0) {
+      clearInterval(adTimer);
+      adTimer = null;
+      if (save.soundOn) bgm.play();
+      applyAdReward(adKind);
+    }
+  }, 1000);
+}
+
+function applyAdReward(kind) {
+  if (kind === 'speed') {
+    phase = 'playing';
+    speedBoostLeft = 30;
+    addText(px, py - 40, '2× 速度!', '#38BDF8', 1.3);
+  } else if (kind === 'coins') {
+    phase = 'playing';
+    coinBoostLeft = 45;
+    addText(px, py - 40, '2× 金币!', '#FACC15', 1.3);
+  } else if (kind === 'levelBonus') {
+    phase = 'levelup';
+    if (levelClearInfo && !levelClearInfo.doubled) {
+      levelClearInfo.doubled = true;
+      save.coins += levelClearInfo.bonus;
+      persist();
+      spawnBurst(WORLD_W / 2, 340, '#FACC15', 30);
+      spawnShockwave(WORLD_W / 2, 340, '#FACC15', 160, 0.65);
+      addText(WORLD_W / 2, 260, `+${levelClearInfo.bonus} 双倍奖励!`, '#FACC15', 1.45);
+    }
+  } else if (kind === 'revive') {
+    phase = 'playing';
+    invulnLeft = 5.5;
+    speedBoostLeft = Math.max(speedBoostLeft, 5.5);
+    reviveUsed = true;
+    foxVx = 0; foxVy = 0; foxZ = 0; foxVz = 0; foxRot = 0; foxSpin = 0; foxBounces = 0; hitstopTimer = 0;
+    guards.forEach((g) => {
+      g.y = Math.min(g.y, 330);
+      g.state = 'suspicious';
+      g.stateTimer = 3.0;
+    });
+    spawnShockwave(px, py, '#38BDF8', 110, 0.5);
+  }
+}
+
+// Touch handling
+wx.onTouchStart((e) => {
+  ensureBgm();
+  const touch = e.touches[0];
+  if (!touch) return;
+  const pt = toWorld(touch.clientX, touch.clientY);
+
+  if (phase === 'splash') {
+    if (splashProgress > 0.35) phase = 'title';
+    return;
+  }
+  if (phase === 'title') {
+    if (hitBtn(pt.x, pt.y, BTNS.play)) { phase = 'playing'; loadLevel(); }
+    return;
+  }
+  if (phase === 'levelup') {
+    if (levelClearInfo && !levelClearInfo.doubled && hitBtn(pt.x, pt.y, BTNS.lvlDouble)) {
+      triggerRewardedAd('levelBonus');
+      return;
+    }
+    if (hitBtn(pt.x, pt.y, BTNS.lvlNext)) {
+      phase = 'playing';
+      loadLevel();
+      const nd = getLevelDef(save.level);
+      spawnShockwave(WORLD_W / 2, WORLD_H / 2 - 40, '#FACC15', 160, 0.65);
+      spawnBurst(WORLD_W / 2, WORLD_H / 2 - 40, '#FDE047', 26);
+      addText(WORLD_W / 2, WORLD_H / 2 - 40, `第${save.level}关 · ${nd.name}`, '#10B981', 1.45);
+      levelClearInfo = null;
+    }
+    return;
+  }
+  if (phase === 'hoard') {
+    if (hitBtn(pt.x, pt.y, BTNS.hoardClose)) {
+      phase = 'playing';
+      return;
+    }
+    // Tap any unlocked guard/level portrait to replay that level (already cleared = 0.5x coins!)
+    for (let idx = 0; idx < LEVEL_ROSTER.length; idx++) {
+      const def = LEVEL_ROSTER[idx];
+      if ((save.maxLevel || 1) < def.level) continue;
+      const col = idx % 5;
+      const row = Math.floor(idx / 5);
+      const card = { x: 68 + col * 82, y: 448 + row * 86, w: 74, h: 76 };
+      if (hitBtn(pt.x, pt.y, card)) {
+        save.level = def.level;
+        save.levelEggs = 0;
+        persist();
+        phase = 'playing';
+        loadLevel();
+        const isRep = def.level < (save.maxLevel || 1);
+        addText(WORLD_W / 2, WORLD_H / 2 - 40, isRep ? `重玩第${def.level}关 (奖励½)` : `第${def.level}关 · ${def.name}`, isRep ? '#F59E0B' : '#10B981', 1.35);
+        return;
+      }
+    }
+    return;
+  }
+  if (phase === 'settings') {
+    if (hitBtn(pt.x, pt.y, BTNS.setFixed)) { save.joystickMode = 'fixed'; persist(); }
+    else if (hitBtn(pt.x, pt.y, BTNS.setFloat)) { save.joystickMode = 'floating'; persist(); }
+    else if (hitBtn(pt.x, pt.y, BTNS.setClose)) { phase = 'playing'; }
+    return;
+  }
+  if (phase === 'caught') {
+    if (!reviveUsed && hitBtn(pt.x, pt.y, BTNS.revive)) { triggerRewardedAd('revive'); return; }
+    if (hitBtn(pt.x, pt.y, BTNS.retry)) {
+      phase = 'playing';
+      loadLevel();
+    }
+    return;
+  }
+  if (phase !== 'playing') return;
+
+  if (hitBtn(pt.x, pt.y, BTNS.hoard) || hitBtn(pt.x, pt.y, BTNS.levelPill)) { phase = 'hoard'; return; }
+  if (hitBtn(pt.x, pt.y, BTNS.langSet)) { phase = 'settings'; return; }
+  if (hitBtn(pt.x, pt.y, BTNS.sound)) {
+    save.soundOn = !save.soundOn;
+    persist();
+    if (save.soundOn) bgm.play(); else bgm.pause();
+    return;
+  }
+  if (hitBtn(pt.x, pt.y, BTNS.adSpeed) && speedBoostLeft <= 0) { triggerRewardedAd('speed'); return; }
+  if (hitBtn(pt.x, pt.y, BTNS.adCoin) && coinBoostLeft <= 0) { triggerRewardedAd('coins'); return; }
+  if (hitBtn(pt.x, pt.y, BTNS.upgSpeed)) {
+    const c = upgradeCost(50, save.speedLvl);
+    if (save.coins >= c) { save.coins -= c; save.speedLvl++; persist(); spawnBurst(px, py, '#34D399', 14); }
+    return;
+  }
+  if (hitBtn(pt.x, pt.y, BTNS.upgStealth)) {
+    const c = upgradeCost(55, save.stealthLvl);
+    if (save.coins >= c) { save.coins -= c; save.stealthLvl++; persist(); spawnBurst(px, py, '#34D399', 14); }
+    return;
+  }
+  if (hitBtn(pt.x, pt.y, BTNS.upgValue)) {
+    const c = upgradeCost(70, save.valueLvl);
+    if (save.coins >= c) { save.coins -= c; save.valueLvl++; persist(); spawnBurst(px, py, '#34D399', 14); }
+    return;
+  }
+
+  joyActive = true;
+  joyId = touch.identifier;
+  if (save.joystickMode === 'fixed') {
+    joyOrigin = { x: FIXED_JOY.x, y: FIXED_JOY.y };
+    updateJoy(pt.x, pt.y, false);
+  } else {
+    joyOrigin = { x: pt.x, y: pt.y };
+    joyVec = { x: 0, y: 0 };
+  }
+});
+
+wx.onTouchMove((e) => {
+  if (!joyActive || phase !== 'playing') return;
+  for (let i = 0; i < e.touches.length; i++) {
+    const t = e.touches[i];
+    if (t.identifier === joyId) {
+      const pt = toWorld(t.clientX, t.clientY);
+      updateJoy(pt.x, pt.y, save.joystickMode === 'floating');
+      break;
+    }
+  }
+});
+
+wx.onTouchEnd(() => {
+  joyActive = false;
+  joyId = null;
+  joyVec = { x: 0, y: 0 };
+});
+
+function updateJoy(tx, ty, follow) {
+  const dx = tx - joyOrigin.x;
+  const dy = ty - joyOrigin.y;
+  const maxR = save.joystickMode === 'fixed' ? 36 : 28;
+  const d = Math.hypot(dx, dy);
+  if (d < 2) {
+    joyVec = { x: 0, y: 0 };
+  } else {
+    const nx = dx / d;
+    const ny = dy / d;
+    const len = Math.pow(Math.min(1, d / maxR), 0.72);
+    joyVec = { x: nx * len, y: ny * len };
+    if (follow && d > maxR) {
+      joyOrigin.x = tx - nx * maxR;
+      joyOrigin.y = ty - ny * maxR;
+    }
+  }
+}
+
+// Game Loop
+let lastTime = Date.now();
+function loop() {
+  const now = Date.now();
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+  lastTime = now;
+  time += dt;
+
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  shake = Math.max(0, shake - dt * 28);
+  deliveredFlash = Math.max(0, deliveredFlash - dt * 1.8);
+  alertFlash = Math.max(0, alertFlash - dt * 2.2);
+  if (speedBoostLeft > 0) speedBoostLeft = Math.max(0, speedBoostLeft - dt);
+  if (coinBoostLeft > 0) coinBoostLeft = Math.max(0, coinBoostLeft - dt);
+  if (invulnLeft > 0) invulnLeft = Math.max(0, invulnLeft - dt);
+
+  petals.forEach((pt) => {
+    pt.x += (pt.vx + Math.sin(time * 1.6 + pt.rot) * 8) * dt;
+    pt.y += pt.vy * dt;
+    pt.rot += dt * 1.5;
+    if (pt.y > WORLD_H + 12 || pt.x < -16) { pt.x = Math.random() * (WORLD_W + 60); pt.y = -12; }
+  });
+
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const sw = shockwaves[i];
+    sw.life -= dt;
+    sw.r = 10 + (sw.maxR - 10) * Math.pow(clamp(1 - sw.life / sw.maxLife, 0, 1), 0.65);
+    if (sw.life <= 0) shockwaves.splice(i, 1);
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = footsteps.length - 1; i >= 0; i--) {
+    footsteps[i].life -= dt;
+    if (footsteps[i].life <= 0) footsteps.splice(i, 1);
+  }
+  for (let i = texts.length - 1; i >= 0; i--) {
+    texts[i].life -= dt; texts[i].y += texts[i].vy * dt;
+    if (texts[i].life <= 0) texts.splice(i, 1);
+  }
+
+  if (phase === 'splash') {
+    splashProgress = Math.min(1, splashProgress + dt / 2.1);
+    if (splashProgress >= 1) phase = 'title';
+    return;
+  }
+  if (phase === 'brawl') {
+    if (hitstopTimer > 0) {
+      hitstopTimer -= dt;
+      shake = Math.max(shake, 14);
+      return;
+    }
+    brawlTimer -= dt;
+    // Parabolic ragdoll knockback flight + wall boing + ground bounces
+    px += foxVx * dt;
+    py += foxVy * dt;
+    foxVz -= 1080 * dt;
+    foxZ += foxVz * dt;
+    foxRot += foxSpin * dt;
+
+    // Wall rebounds (BOING!)
+    if (px < 72) {
+      px = 72; foxVx = Math.abs(foxVx) * 0.72; foxSpin = -foxSpin * 0.85;
+      shake = Math.max(shake, 10);
+      spawnBurst(px, py - foxZ * 0.6, '#FEF08A', 10);
+      addText(px + 28, py - foxZ * 0.6 - 24, '咣!', '#FDE047', 1.3);
+    } else if (px > WORLD_W - 72) {
+      px = WORLD_W - 72; foxVx = -Math.abs(foxVx) * 0.72; foxSpin = -foxSpin * 0.85;
+      shake = Math.max(shake, 10);
+      spawnBurst(px, py - foxZ * 0.6, '#FEF08A', 10);
+      addText(px - 28, py - foxZ * 0.6 - 24, '咣!', '#FDE047', 1.3);
+    }
+    if (py < 185) {
+      py = 185; foxVy = Math.abs(foxVy) * 0.7; shake = Math.max(shake, 8);
+    } else if (py > WORLD_H - 135) {
+      py = WORLD_H - 135; foxVy = -Math.abs(foxVy) * 0.7; shake = Math.max(shake, 8);
+    }
+
+    // Comic flight dust trail while airborne
+    if (foxZ > 10 && Math.random() < 0.65) {
+      particles.push({ x: px, y: py - foxZ * 0.65, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, life: 0.36, maxLife: 0.36, size: 7 + Math.random() * 6, color: 'rgba(255,251,235,0.82)' });
+    }
+
+    // Ground bounce
+    if (foxZ <= 0) {
+      foxZ = 0;
+      if (foxBounces < 2 && Math.abs(foxVz) > 120) {
+        foxBounces += 1;
+        foxVz = Math.abs(foxVz) * 0.48;
+        foxVx *= 0.62;
+        foxVy *= 0.62;
+        foxSpin *= 0.52;
+        shake = Math.max(shake, 9);
+        spawnShockwave(px, py + 8, '#FDE68A', 70, 0.35);
+        spawnBurst(px, py + 8, '#FFFBEB', 10);
+      } else {
+        foxVz = 0;
+        foxVx *= 0.85;
+        foxVy *= 0.85;
+        foxSpin *= 0.8;
+      }
+    }
+
+    if (brawlTimer <= 0) {
+      phase = 'playing';
+      foxVx = 0; foxVy = 0; foxZ = 0; foxVz = 0; foxRot = 0; foxSpin = 0; foxBounces = 0;
+      invulnLeft = 1.6;
+      px = WORLD_W / 2;
+      py = SAFE_ZONE_Y + 48;
+      guards.forEach((g) => {
+        g.state = 'patrol';
+        g.y = Math.min(g.y, 440);
+      });
+      playVoice('return', 0);
+      spawnShockwave(px, py, '#38BDF8', 95, 0.45);
+      addText(px, py - 46, '再来！', '#38BDF8', 1.3);
+    }
+    return;
+  }
+  if (phase !== 'playing') return;
+
+  // Move player
+  const ldef = getLevelDef(save.level);
+  const pSpeed = (215 + save.speedLvl * 18) * (carrying ? Math.min(1, carrying.weight + save.speedLvl * 0.015) : 1) * (speedBoostLeft > 0 ? 1.55 : 1);
+  const mag = Math.hypot(joyVec.x, joyVec.y);
+  if (mag > 0.02) {
+    const dx = joyVec.x * pSpeed * dt;
+    const dy = joyVec.y * pSpeed * dt;
+    px = clamp(px + dx, WALL_PAD + 56, WORLD_W - WALL_PAD - 56);
+    py = clamp(py + dy, 175, WORLD_H - 135);
+    if (Math.abs(joyVec.x) > 0.02) pFacing = joyVec.x > 0 ? 1 : -1;
+    walkAnim += dt * 14;
+    stepDist += Math.hypot(dx, dy);
+    if (stepDist >= 26) {
+      stepDist = 0; stepSide *= -1;
+      footsteps.push({ x: px + stepSide * 5, y: py + 12, life: 1.4, maxLife: 1.4 });
+    }
+  }
+
+  // Eggs
+  const grabFactor = 1 + save.stealthLvl * 0.25;
+  const valMult = (1 + save.valueLvl * 0.35) * ldef.coinMult * (coinBoostLeft > 0 ? 2 : 1);
+  eggs.forEach((egg) => {
+    if (egg.respawnTimer > 0) { egg.respawnTimer = Math.max(0, egg.respawnTimer - dt); return; }
+    if (carrying === egg) { egg.x = px + pFacing * 27; egg.y = py + 12; return; }
+    if (!carrying && dist(px, py, egg.x, egg.y) < 48) {
+      egg.grabProgress = Math.min(1, egg.grabProgress + (dt * grabFactor) / EGG_META[egg.tier].grabTime);
+      if (egg.grabProgress >= 1) {
+        carrying = egg;
+        egg.grabProgress = 0;
+        spawnShockwave(egg.x, egg.y, EGG_META[egg.tier].color1, 95, 0.45);
+        spawnBurst(egg.x, egg.y, EGG_META[egg.tier].color1, 18);
+        addText(px, py - 58, '得手啦！快跑！', '#FEF08A', 1.2);
+        guards.forEach((g) => {
+          g.state = 'chase';
+          g.stateTimer = 4.0;
+          addText(g.x, g.y - 42, '!', '#DC2626', 1.45);
+        });
+        alertFlash = 0.6;
+      }
+    } else {
+      egg.grabProgress = Math.max(0, egg.grabProgress - dt * 2.2);
+    }
+  });
+
+  // Deliver egg (instant trigger the moment the fox's feet enter the green 安全区!)
+  if (carrying && isInSafeZone(px, py)) {
+    const tier = carrying.tier;
+    const isReplay = save.level < (save.maxLevel || 1);
+    const gained = Math.max(1, Math.round(carrying.value * valMult * (isReplay ? 0.5 : 1)));
+    save.coins += gained;
+    save.levelEggs += 1;
+    save.totalEggs = (save.totalEggs || 0) + 1;
+    if (!save.eggCounts) save.eggCounts = { golden: 0, jade: 0, dragon: 0 };
+    save.eggCounts[tier] = (save.eggCounts[tier] || 0) + 1;
+    carrying.respawnTimer = 3.8;
+    carrying.x = carrying.homeX;
+    carrying.y = carrying.homeY;
+    carrying = null;
+    deliveredFlash = 1;
+    spawnShockwave(px, py, '#FACC15', 130, 0.55);
+    spawnBurst(px, py, '#FBBF24', 24);
+    addText(px, py - 42, isReplay ? `+${gained} (½)` : `+${gained} 🪙`, '#FACC15', 1.4);
+    if (save.levelEggs >= EGGS_PER_LEVEL) {
+      const clearedLevel = save.level;
+      const prevTheme = getThemeIndex(clearedLevel);
+      const nextLevel = Math.min(10, clearedLevel + 1);
+      const nextTheme = getThemeIndex(nextLevel);
+      const wasReplay = clearedLevel < (save.maxLevel || 1);
+      const bonus = Math.max(1, Math.round((40 + clearedLevel * 20) * (wasReplay ? 0.5 : 1)));
+      save.coins += bonus;
+      save.levelEggs = 0;
+      save.level = nextLevel;
+      save.maxLevel = Math.max(save.maxLevel || 1, nextLevel);
+      persist();
+      joyActive = false; joyVec = { x: 0, y: 0 };
+      levelClearInfo = {
+        clearedLevel,
+        nextLevel,
+        bonus,
+        wasReplay,
+        doubled: false,
+        unlockedMap: nextTheme > prevTheme && nextLevel >= save.maxLevel ? MAP_THEMES[nextTheme].name : null,
+      };
+      phase = 'levelup';
+      spawnShockwave(WORLD_W / 2, 340, '#FACC15', 165, 0.7);
+      spawnBurst(WORLD_W / 2, 340, '#FDE047', 28);
+      spawnBurst(WORLD_W / 2 - 90, 260, '#FB7185', 18);
+      spawnBurst(WORLD_W / 2 + 90, 260, '#34D399', 18);
+    } else {
+      persist();
+      guards.forEach((g) => { g.state = 'patrol'; });
+    }
+  }
+
+  // Guards AI (with gentle adaptive scaling on Lv.2+)
+  const inSafe = isInSafeZone(px, py);
+  const gScale = save.level <= 1 ? 1 : 1 + Math.min(0.85, save.speedLvl * 0.065);
+  const vFactor = Math.max(0.55, 1 - save.stealthLvl * 0.075);
+
+  for (let i = 0; i < guards.length; i++) {
+    const g = guards[i];
+    const d = dist(g.x, g.y, px, py);
+    const angP = Math.atan2(py - g.y, px - g.x);
+    let diff = angP - g.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const sees = !inSafe && d < g.visionRange * vFactor * (carrying ? 1.18 : 1) && Math.abs(diff) < g.visionAngle * 0.5;
+
+    if (sees) {
+      if (g.state !== 'chase') { g.state = 'chase'; addText(g.x, g.y - 40, '!', '#DC2626', 1.4); }
+      g.stateTimer = 2.4;
+    } else if (g.state === 'sleep' && !inSafe && d < 66 * vFactor) {
+      g.state = 'suspicious'; g.stateTimer = 1.2; g.angle = angP;
+    }
+
+    if (g.state === 'sleep') {
+      g.stateTimer -= dt;
+      if (g.stateTimer <= 0) g.state = 'patrol';
+    } else if (g.state === 'suspicious') {
+      g.stateTimer -= dt;
+      if (g.stateTimer <= 0) g.state = 'patrol';
+    } else if (g.state === 'chase') {
+      if (inSafe) g.state = 'patrol';
+      else {
+        const eggBoost = carrying && carrying.tier === 'dragon' ? 1.12 : carrying && carrying.tier === 'jade' ? 1.05 : 1;
+        g.angle = angP;
+        g.x += Math.cos(angP) * g.chaseSpeed * gScale * eggBoost * dt;
+        g.y += Math.sin(angP) * g.chaseSpeed * gScale * eggBoost * dt;
+      }
+    } else {
+      const wp = g.waypoints[g.wpIndex];
+      if (dist(g.x, g.y, wp.x, wp.y) < 10) g.wpIndex = (g.wpIndex + 1) % g.waypoints.length;
+      else {
+        const a = Math.atan2(wp.y - g.y, wp.x - g.x);
+        g.angle = a;
+        g.x += Math.cos(a) * g.speed * gScale * dt;
+        g.y += Math.sin(a) * g.speed * gScale * dt;
+      }
+    }
+
+    g.x = clamp(g.x, WALL_PAD + 56, WORLD_W - WALL_PAD - 56);
+    g.y = clamp(g.y, 190, SAFE_ZONE_Y - g.radius - 10);
+
+    if (!inSafe && invulnLeft <= 0 && g.state !== 'sleep' && dist(g.x, g.y, px, py) < g.radius + 13) {
+      phase = 'brawl';
+      brawlTimer = 2.95;
+      hitstopTimer = 0.09;
+      brawlX = (px + g.x) * 0.5;
+      brawlY = (py + g.y) * 0.5;
+      brawlGuardId = g.id;
+      if (carrying) {
+        carrying.x = carrying.homeX;
+        carrying.y = carrying.homeY;
+        carrying.grabProgress = 0;
+        carrying = null;
+      }
+      const launchAng = Math.atan2(py - g.y, px - g.x);
+      foxVx = Math.cos(launchAng) * 470;
+      foxVy = Math.sin(launchAng) * 320 + 40;
+      foxZ = 8;
+      foxVz = 430;
+      foxRot = 0;
+      foxSpin = (foxVx >= 0 ? 1 : -1) * 14.5;
+      foxBounces = 0;
+      const caughtVoice = catchVoiceToggle % 2 === 0 ? 'help' : 'ouch';
+      catchVoiceToggle += 1;
+      brawlLine = playVoice(caughtVoice, 0);
+      playHitSfx();
+      shake = 18;
+      alertFlash = 0.9;
+      spawnShockwave(brawlX, brawlY, '#FEF08A', 135, 0.5);
+      spawnShockwave(brawlX, brawlY, '#EF4444', 95, 0.4);
+      spawnBurst(brawlX, brawlY, '#FDE047', 26);
+      addText(brawlX, brawlY - 26, '砰！飞走啦！', '#FEF08A', 1.65);
+      break;
+    }
+  }
+}
+
+function render() {
+  // Base fallback fill
+  ctx.fillStyle = '#3B281E';
+  ctx.fillRect(0, 0, vw, vh);
+
+  const sx = (Math.random() - 0.5) * shake;
+  const sy = (Math.random() - 0.5) * shake;
+
+  const themeIdx = getThemeIndex(save.level);
+  const activeBg = (bgImgs[themeIdx] && bgImgs[themeIdx].width > 0) ? bgImgs[themeIdx] : bgImg;
+
+  // Seamless full-bleed mirrored edge extension above/below the world (zero hard seam!)
+  if (activeBg.width > 0) {
+    const worldTopPx = offsetY + sy * scale;
+    const worldBotPx = offsetY + WORLD_H * scale + sy * scale;
+    const worldLeftPx = offsetX + sx * scale;
+    const worldDrawW = WORLD_W * scale;
+    const stripSrcH = Math.max(24, Math.floor(activeBg.height * 0.14));
+    if (worldTopPx > 0) {
+      // Mirror top strip vertically so row 0 meets row 0 seamlessly (no hard line!)
+      ctx.save();
+      ctx.translate(0, worldTopPx);
+      ctx.scale(1, -1);
+      ctx.drawImage(activeBg, 0, 0, activeBg.width, stripSrcH, 0, -2, vw, worldTopPx + 4);
+      ctx.restore();
+      const tg = ctx.createLinearGradient(0, 0, 0, worldTopPx + 24);
+      tg.addColorStop(0, 'rgba(38,24,18,0.52)');
+      tg.addColorStop(0.65, 'rgba(38,24,18,0.18)');
+      tg.addColorStop(1, 'rgba(38,24,18,0)');
+      ctx.fillStyle = tg;
+      ctx.fillRect(0, 0, vw, worldTopPx + 24);
+    }
+    if (worldBotPx < vh) {
+      // Mirror bottom strip vertically so bottom edge blends continuously into the stairs!
+      const botH = vh - worldBotPx + 4;
+      ctx.save();
+      ctx.translate(0, worldBotPx);
+      ctx.scale(1, -1);
+      ctx.drawImage(activeBg, 0, activeBg.height - stripSrcH, activeBg.width, stripSrcH, 0, -botH + 2, vw, botH);
+      ctx.restore();
+      const bg = ctx.createLinearGradient(0, worldBotPx - 24, 0, vh);
+      bg.addColorStop(0, 'rgba(38,24,18,0)');
+      bg.addColorStop(0.4, 'rgba(38,24,18,0.22)');
+      bg.addColorStop(1, 'rgba(38,24,18,0.62)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, worldBotPx - 24, vw, vh - worldBotPx + 24);
+    }
+    if (worldLeftPx > 0) {
+      const stripSrcW = Math.max(8, Math.floor(activeBg.width * 0.04));
+      ctx.drawImage(activeBg, 0, 0, stripSrcW, activeBg.height, 0, worldTopPx, worldLeftPx + 2, WORLD_H * scale);
+      ctx.drawImage(activeBg, activeBg.width - stripSrcW, 0, stripSrcW, activeBg.height, worldLeftPx + worldDrawW - 2, worldTopPx, vw - (worldLeftPx + worldDrawW) + 2, WORLD_H * scale);
+    }
+  }
+
+  ctx.save();
+  ctx.translate(offsetX + sx * scale, offsetY + sy * scale);
+  ctx.scale(scale, scale);
+
+  if (activeBg.width > 0) ctx.drawImage(activeBg, 0, 0, WORLD_W, WORLD_H);
+
+  // Safe zone (subtle fill + crisp readable label matching exact hitbox!)
+  ctx.fillStyle = deliveredFlash > 0 ? 'rgba(254,240,138,0.28)' : 'rgba(52,211,153,0.12)';
+  rr(ctx, SAFE_BOX.x, SAFE_BOX.y, SAFE_BOX.w, SAFE_BOX.h, 14);
+  ctx.fill();
+  ctx.strokeStyle = deliveredFlash > 0 ? '#FEF08A' : 'rgba(52,211,153,0.92)';
+  ctx.lineWidth = 3.5;
+  ctx.setLineDash([12, 8]);
+  rr(ctx, SAFE_BOX.x, SAFE_BOX.y, SAFE_BOX.w, SAFE_BOX.h, 14);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = 'bold 17px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(20,83,45,0.75)';
+  ctx.strokeText('安全区', WORLD_W / 2, SAFE_BOX.y + 34);
+  ctx.fillStyle = '#ECFDF5';
+  ctx.fillText('安全区', WORLD_W / 2, SAFE_BOX.y + 34);
+
+  // Footsteps
+  footsteps.forEach((f) => {
+    ctx.globalAlpha = clamp(f.life / f.maxLife, 0, 1) * 0.7;
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.ellipse(f.x, f.y, 4.5, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Chest
+  if (chestImg.width > 0) {
+    const chH = (chestImg.height / chestImg.width) * 108;
+    ctx.drawImage(chestImg, WORLD_W / 2 - 46, 178, 108, chH);
+  }
+
+  // Vision cones
+  const vFactor = Math.max(0.55, 1 - save.stealthLvl * 0.075);
+  guards.forEach((g) => {
+    if (g.state === 'sleep') return;
+    ctx.beginPath();
+    ctx.moveTo(g.x, g.y);
+    ctx.arc(g.x, g.y, g.visionRange * vFactor, g.angle - g.visionAngle * 0.5, g.angle + g.visionAngle * 0.5);
+    ctx.closePath();
+    ctx.fillStyle = g.state === 'chase' ? 'rgba(239,68,68,0.28)' : 'rgba(253,224,71,0.22)';
+    ctx.fill();
+  });
+
+  // Eggs
+  eggs.forEach((egg) => {
+    if (egg.respawnTimer > 0 || carrying === egg) return;
+    const m = EGG_META[egg.tier];
+    const bob = Math.sin(time * 4 + egg.bobOffset) * 3.5;
+    ctx.fillStyle = m.glow;
+    ctx.beginPath(); ctx.arc(egg.x, egg.y + bob, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = m.color1;
+    ctx.strokeStyle = '#5C2D12';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(egg.x, egg.y + bob, 15, 19, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Weight & value badge under egg
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(43,27,20,0.9)';
+    ctx.strokeText(m.tag, egg.x, egg.y + bob + 31);
+    ctx.fillStyle = egg.tier === 'golden' ? '#FEF08A' : egg.tier === 'jade' ? '#6EE7B7' : '#FCA5A5';
+    ctx.fillText(m.tag, egg.x, egg.y + bob + 31);
+    if (egg.grabProgress > 0) {
+      ctx.strokeStyle = '#10B981'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(egg.x, egg.y, 32, -Math.PI / 2, -Math.PI / 2 + egg.grabProgress * Math.PI * 2); ctx.stroke();
+    }
+  });
+
+  // Guards (scary rage mode when chasing!)
+  const anyChasing = guards.some((g) => g.state === 'chase');
+  guards.forEach((g) => {
+    const img = guardImgs[g.sprite] || guardImgs.pug;
+    const dir = Math.cos(g.angle) >= 0 ? 1 : -1;
+    const facing = SPRITE_FACES_LEFT[g.sprite] ? -dir : dir;
+    const isB = phase === 'brawl' && g.id === brawlGuardId;
+    const isAngry = g.state === 'chase' || isB;
+
+    if (isAngry) {
+      // Menacing crimson rage aura pulsing around the chasing guard
+      const pulse = 1 + 0.14 * Math.sin(time * 16);
+      const auraR = g.sizePx * 0.56 * pulse;
+      const rg = ctx.createRadialGradient(g.x, g.y, 4, g.x, g.y, auraR);
+      rg.addColorStop(0, 'rgba(220,38,38,0.48)');
+      rg.addColorStop(1, 'rgba(220,38,38,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(g.x, g.y, auraR, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.save();
+    ctx.translate(g.x + (isB ? Math.cos(time * 44) * 10 : 0), g.y - (isB ? Math.sin(time * 46) * 9 : (isAngry ? Math.abs(Math.sin(time * 18)) * 5 : 0)));
+    if (isAngry) {
+      const rageScale = 1.13 + 0.04 * Math.sin(time * 18);
+      ctx.rotate(dir * 0.1);
+      ctx.scale(rageScale, rageScale);
+    }
+    if (g.sprite !== 'panda') ctx.scale(facing, 1);
+    if (img && img.width > 0) {
+      const tw = (img.width / img.height) * g.sizePx;
+      ctx.drawImage(img, -tw / 2, -g.sizePx / 2 - 4, tw, g.sizePx);
+    }
+    // Glowing fiery red eyes + furious V-brows overlay when angry/chasing
+    if (isAngry) {
+      const eyeY = -g.sizePx * 0.19;
+      const eyeSep = g.sizePx * 0.11;
+      const eyeXOff = g.sprite === 'panda' ? 0 : g.sizePx * 0.07;
+      ctx.fillStyle = '#EF4444';
+      ctx.beginPath(); ctx.arc(eyeXOff - eyeSep, eyeY, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(eyeXOff + eyeSep, eyeY, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FEF08A';
+      ctx.beginPath(); ctx.arc(eyeXOff - eyeSep, eyeY, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(eyeXOff + eyeSep, eyeY, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7F1D1D'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(eyeXOff - eyeSep - 5, eyeY - 6); ctx.lineTo(eyeXOff - eyeSep + 4, eyeY - 2);
+      ctx.moveTo(eyeXOff + eyeSep + 5, eyeY - 6); ctx.lineTo(eyeXOff + eyeSep - 4, eyeY - 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (isAngry) {
+      const pop = 1 + 0.18 * Math.sin(time * 20);
+      ctx.save();
+      ctx.translate(g.x + dir * (g.sizePx * 0.34), g.y - g.sizePx * 0.56);
+      ctx.scale(pop, pop);
+      ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('💢', 0, 0);
+      ctx.restore();
+    } else if (g.state === 'sleep') {
+      ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#DBEAFE'; ctx.fillText('Zzz', g.x + 14, g.y - 34);
+    }
+  });
+
+  // Fox Hero (with flying ragdoll shadow, spin, and dizzy stars!)
+  const isFlying = phase === 'brawl' || phase === 'caught';
+  const airOffset = isFlying ? foxZ * 0.65 : 0;
+  // Ground shadow shrinks slightly when launched high
+  ctx.fillStyle = 'rgba(43,27,20,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(px, py + 24, clamp(26 - airOffset * 0.08, 10, 26), clamp(9 - airOffset * 0.03, 4, 9), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  if (invulnLeft > 0 || speedBoostLeft > 0) {
+    ctx.strokeStyle = invulnLeft > 0 ? '#38BDF8' : '#FACC15';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(px, py - airOffset, 30, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.translate(px, py - airOffset - (isFlying ? 0 : Math.abs(Math.sin(walkAnim)) * 4));
+  if (isFlying) {
+    ctx.rotate(foxRot);
+    const stretch = 1 + clamp(Math.abs(foxVz) / 1400, 0, 0.22);
+    ctx.scale(pFacing * stretch, 1 / Math.sqrt(stretch));
+  } else {
+    ctx.scale(pFacing, 1);
+  }
+  const isScared = (isFlying || anyChasing) && foxScaredImg.width > 0;
+  const activeFox = isScared ? foxScaredImg : foxImg;
+  if (activeFox.width > 0) {
+    const fH = isScared ? (90 + Math.sin(time * 24) * 5) : 74;
+    const fw = (activeFox.width / activeFox.height) * fH;
+    ctx.drawImage(activeFox, -fw / 2, isScared ? -fH * 0.58 : -41, fw, fH);
+  }
+  ctx.restore();
+
+  // Heavy egg sweat indicator when carrying jade/dragon
+  if (carrying && !isFlying && carrying.tier !== 'golden') {
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#3B1F0F';
+    const heavyTxt = carrying.tier === 'dragon' ? '💦 极重!' : '💦 重!';
+    ctx.strokeText(heavyTxt, px, py - 50);
+    ctx.fillStyle = carrying.tier === 'dragon' ? '#FCA5A5' : '#6EE7B7';
+    ctx.fillText(heavyTxt, px, py - 50);
+  }
+
+  // Dizzy spinning stars above the fox after getting whacked
+  if (isFlying) {
+    for (let i = 0; i < 3; i++) {
+      const a = time * 6.5 + (i * Math.PI * 2) / 3;
+      const sx = px + Math.cos(a) * 26;
+      const sy = py - airOffset - 42 + Math.sin(a) * 9;
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#FACC15';
+      ctx.fillText('★', sx, sy);
+    }
+  }
+
+  if (carrying && !isFlying) {
+    const m = EGG_META[carrying.tier];
+    ctx.fillStyle = m.color1;
+    ctx.strokeStyle = '#5C2D12';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(carrying.x, carrying.y, 10.5, 13.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+
+  // Speech bubble following the flying fox!
+  if (phase === 'brawl') {
+    const bx = clamp(px, 105, WORLD_W - 105);
+    const by = Math.max(78, py - airOffset - 72);
+    ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#7C2D12'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(bx, by, 96, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#DC2626';
+    ctx.fillText(brawlLine, bx, by + 5);
+  }
+
+  // Shockwaves, particles, petals, text
+  shockwaves.forEach((sw) => {
+    ctx.strokeStyle = sw.color; ctx.lineWidth = 5 * (sw.life / sw.maxLife);
+    ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke();
+  });
+  particles.forEach((p) => {
+    ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1); ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  const themeMode = MAP_THEMES[themeIdx].particle;
+  petals.forEach((pt) => {
+    if (themeMode === 'firefly') {
+      ctx.globalAlpha = 0.45 + 0.5 * Math.sin(time * 4 + pt.rot);
+      ctx.fillStyle = '#BEF264';
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * 0.72, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (themeMode === 'ginkgo') {
+      ctx.fillStyle = 'rgba(250,204,21,0.82)';
+      ctx.beginPath(); ctx.ellipse(pt.x, pt.y, pt.size * 1.15, pt.size * 0.65, pt.rot, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(251,207,232,0.75)';
+      ctx.beginPath(); ctx.ellipse(pt.x, pt.y, pt.size, pt.size * 0.55, pt.rot, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  texts.forEach((t) => {
+    ctx.globalAlpha = clamp(t.life / t.maxLife, 0, 1);
+    ctx.font = `bold ${Math.round(20 * t.scale)}px sans-serif`; ctx.textAlign = 'center';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#3B1F0F'; ctx.strokeText(t.text, t.x, t.y);
+    ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y);
+  });
+  ctx.globalAlpha = 1;
+
+  // Top HUD (with custom crisp vector game icons!)
+  const ldef = getLevelDef(save.level);
+  ctx.fillStyle = 'rgba(75,43,24,0.92)'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 2;
+  rr(ctx, 14, 20, 114, 34, 17); ctx.fill(); ctx.stroke();
+  rr(ctx, 136, 20, 256, 34, 17); ctx.fill(); ctx.stroke();
+  rr(ctx, BTNS.hoard.x, BTNS.hoard.y, BTNS.hoard.w, BTNS.hoard.h, 17); ctx.fill(); ctx.stroke();
+  rr(ctx, BTNS.langSet.x, BTNS.langSet.y, BTNS.langSet.w, BTNS.langSet.h, 17); ctx.fill(); ctx.stroke();
+  rr(ctx, BTNS.sound.x, BTNS.sound.y, BTNS.sound.w, BTNS.sound.h, 17); ctx.fill(); ctx.stroke();
+
+  drawGameIcon('coin', 34, 37, 9.5);
+  ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#FFF7DC'; ctx.textAlign = 'center';
+  ctx.fillText(`${save.coins}`, 79, 42);
+
+  const isReplayHud = save.level < (save.maxLevel || 1);
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText(`第${save.level}关·${ldef.name} ${save.levelEggs}/${EGGS_PER_LEVEL}${isReplayHud ? '(½)' : ''} ▾`, 264, 42);
+
+  drawGameIcon('egg', BTNS.hoard.x + 19, BTNS.hoard.y + 17, 9.5);
+  drawGameIcon('gear', BTNS.langSet.x + 19, BTNS.langSet.y + 17, 9.5);
+  drawGameIcon(save.soundOn ? 'sound' : 'mute', BTNS.sound.x + 19, BTNS.sound.y + 17, 9.5);
+
+  // Joystick (playing)
+  if (phase === 'playing') {
+    const fixed = FIXED_JOY;
+    const bx = save.joystickMode === 'fixed' ? fixed.x : joyActive ? joyOrigin.x : fixed.x;
+    const by = save.joystickMode === 'fixed' ? fixed.y : joyActive ? joyOrigin.y : fixed.y;
+    ctx.globalAlpha = joyActive ? 0.92 : 0.65;
+    ctx.fillStyle = 'rgba(59,31,15,0.32)'; ctx.strokeStyle = '#FFF8DC'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(bx, by, 40, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFFBEB';
+    ctx.beginPath(); ctx.arc(bx + joyVec.x * 26, by + joyVec.y * 26, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Bottom Dock (custom vector icons!)
+    drawBtnWithIcon(BTNS.adSpeed, speedBoostLeft > 0 ? 'bolt' : 'video', speedBoostLeft > 0 ? `${Math.ceil(speedBoostLeft)}s` : '2× 速度', '#0284C7', '#FEF08A', '#FFF');
+    drawBtnWithIcon(BTNS.adCoin, coinBoostLeft > 0 ? 'coin' : 'video', coinBoostLeft > 0 ? `${Math.ceil(coinBoostLeft)}s` : '2× 金币', '#D97706', '#FEF08A', '#451A03');
+    drawUpg(BTNS.upgSpeed, 'bolt', '速度', save.speedLvl, upgradeCost(50, save.speedLvl));
+    drawUpg(BTNS.upgStealth, 'paw', '潜行', save.stealthLvl, upgradeCost(55, save.stealthLvl));
+    drawUpg(BTNS.upgValue, 'ingot', '价值', save.valueLvl, upgradeCost(70, save.valueLvl));
+  }
+
+  // Animated Loading Splash Screen (full-bleed key art + Ken Burns + golden bar!)
+  if (phase === 'splash' || phase === 'title') {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (splashBg.width > 0) {
+      const z = phase === 'splash' ? (1.0 + splashProgress * 0.06) : (1.06 + Math.sin(time * 0.6) * 0.015);
+      const cs = Math.max(vw / splashBg.width, vh / splashBg.height) * z;
+      const dw = splashBg.width * cs;
+      const dh = splashBg.height * cs;
+      ctx.drawImage(splashBg, (vw - dw) / 2, (vh - dh) / 2, dw, dh);
+    } else {
+      ctx.fillStyle = '#3B281E';
+      ctx.fillRect(0, 0, vw, vh);
+    }
+    // Gentle soft top/bottom readability vignette without covering the characters
+    const tg = ctx.createLinearGradient(0, 0, 0, vh * 0.3);
+    tg.addColorStop(0, 'rgba(69,26,3,0.42)'); tg.addColorStop(1, 'rgba(69,26,3,0)');
+    ctx.fillStyle = tg; ctx.fillRect(0, 0, vw, vh * 0.3);
+    const bgV = ctx.createLinearGradient(0, vh * 0.72, 0, vh);
+    bgV.addColorStop(0, 'rgba(43,27,20,0)'); bgV.addColorStop(1, 'rgba(43,27,20,0.62)');
+    ctx.fillStyle = bgV; ctx.fillRect(0, vh * 0.72, vw, vh * 0.28);
+    ctx.restore();
+
+    // Floating petals across key art
+    petals.forEach((pt) => {
+      ctx.fillStyle = 'rgba(251,207,232,0.82)';
+      ctx.beginPath(); ctx.ellipse(pt.x, pt.y, pt.size, pt.size * 0.55, pt.rot, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // Stylized game title sitting cleanly in the golden sunset sky
+    const titlePop = 1 + Math.sin(time * 2.6) * 0.025;
+    ctx.save();
+    ctx.translate(WORLD_W / 2, 165);
+    ctx.scale(titlePop, titlePop);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 52px sans-serif';
+    ctx.lineWidth = 10; ctx.strokeStyle = '#451A03';
+    ctx.strokeText('小狐狸偷金蛋', 0, 0);
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillText('小狐狸偷金蛋', 0, 0);
+    ctx.font = 'bold 17px sans-serif';
+    ctx.lineWidth = 5; ctx.strokeStyle = '#451A03';
+    ctx.strokeText('潜行抢蛋 · 躲开守卫 · 升级逃跑', 0, 34);
+    ctx.fillStyle = '#FFFBEB';
+    ctx.fillText('潜行抢蛋 · 躲开守卫 · 升级逃跑', 0, 34);
+    ctx.restore();
+
+    if (phase === 'splash') {
+      const barX = 72, barY = 768 + dockShiftY * 0.65, barW = 396, barH = 22;
+      ctx.fillStyle = 'rgba(43,27,20,0.86)'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 3;
+      rr(ctx, barX, barY, barW, barH, 11); ctx.fill(); ctx.stroke();
+      const fillW = Math.max(22, (barW - 6) * splashProgress);
+      const barG = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+      barG.addColorStop(0, '#F59E0B'); barG.addColorStop(1, '#FEF08A');
+      ctx.fillStyle = barG;
+      rr(ctx, barX + 3, barY + 3, fillW, barH - 6, 8); ctx.fill();
+
+      const tip = splashProgress < 0.35 ? '正在打开宝库...' : splashProgress < 0.72 ? '唤醒狗狗守卫...' : '准备偷金蛋啦！';
+      ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+      ctx.lineWidth = 4; ctx.strokeStyle = '#3B1F0F';
+      ctx.strokeText(`${tip} ${Math.round(splashProgress * 100)}%`, WORLD_W / 2, barY - 12);
+      ctx.fillStyle = '#FFFBEB';
+      ctx.fillText(`${tip} ${Math.round(splashProgress * 100)}%`, WORLD_W / 2, barY - 12);
+    } else {
+      const playY = 730 + dockShiftY * 0.55;
+      BTNS.play.y = playY;
+      const pScale = 1 + Math.sin(time * 4.5) * 0.025;
+      ctx.save();
+      ctx.translate(BTNS.play.x + BTNS.play.w / 2, BTNS.play.y + BTNS.play.h / 2);
+      ctx.scale(pScale, pScale);
+      ctx.translate(-(BTNS.play.x + BTNS.play.w / 2), -(BTNS.play.y + BTNS.play.h / 2));
+      drawBtn(BTNS.play, '开始偷蛋', '#DC2626', '#FEF08A', '#FFFBEB');
+      ctx.restore();
+
+      ctx.fillStyle = '#16A34A'; rr(ctx, WORLD_W / 2 - 22, playY + 78, 44, 20, 6); ctx.fill();
+      ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#FFF'; ctx.textAlign = 'center';
+      ctx.fillText('8+', WORLD_W / 2, playY + 92);
+      ctx.font = '11px sans-serif'; ctx.fillStyle = '#FFFBEB';
+      ctx.fillText('适度游戏益脑，沉迷游戏伤身，合理安排时间', WORLD_W / 2, playY + 112);
+    }
+  }
+
+  if (phase === 'levelup' && levelClearInfo) {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(43,27,20,0.64)'; ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
+    ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#D97706'; ctx.lineWidth = 4;
+    rr(ctx, 64, 222, 412, 420, 28); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 26px sans-serif'; ctx.fillStyle = '#B45309';
+    ctx.fillText(levelClearInfo.clearedLevel >= 10 ? '🏆 终极通关！' : `🎉 第${levelClearInfo.clearedLevel}关 通关！`, WORLD_W / 2, 268);
+
+    // Bonus pill
+    ctx.fillStyle = '#FEF3C7'; ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2;
+    rr(ctx, 118, 286, 304, 46, 16); ctx.fill(); ctx.stroke();
+    ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#92400E';
+    ctx.fillText(`通关奖励: +${levelClearInfo.doubled ? levelClearInfo.bonus * 2 : levelClearInfo.bonus} 金币`, WORLD_W / 2, 315);
+
+    ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#78350F';
+    ctx.fillText(`宝库已收藏 ${save.totalEggs || 0} 枚蛋`, WORLD_W / 2, 354);
+
+    if (levelClearInfo.unlockedMap) {
+      ctx.fillStyle = '#ECFDF5'; ctx.strokeStyle = '#10B981'; ctx.lineWidth = 2;
+      rr(ctx, 110, 368, 320, 32, 12); ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#047857';
+      ctx.fillText(`🗺 解锁新地图：${levelClearInfo.unlockedMap}`, WORLD_W / 2, 389);
+    }
+
+    // Next guard preview
+    const nextDef = getLevelDef(levelClearInfo.nextLevel);
+    const nImg = guardImgs[nextDef.sprite];
+    const previewY = levelClearInfo.unlockedMap ? 412 : 386;
+    if (nImg && nImg.width > 0) {
+      const tw = Math.min(72, (nImg.width / nImg.height) * 72);
+      ctx.drawImage(nImg, WORLD_W / 2 - tw / 2, previewY, tw, 72);
+    }
+    ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#991B1B';
+    ctx.fillText(`下一关守卫：${nextDef.name}`, WORLD_W / 2, previewY + 86);
+
+    if (!levelClearInfo.doubled) {
+      drawBtn(BTNS.lvlDouble, `📺 双倍领取 (+${levelClearInfo.bonus})`, '#F59E0B', '#92400E', '#451A03');
+    } else {
+      drawBtn(BTNS.lvlDouble, '已领取双倍奖励 ✓', '#A7F3D0', '#059669', '#065F46');
+    }
+    drawBtn(BTNS.lvlNext, '继续闯关', '#DC2626', '#7F1D1D', '#FFFBEB');
+  }
+
+  if (phase === 'hoard') {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(43,27,20,0.66)'; ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
+    ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#784824'; ctx.lineWidth = 4;
+    rr(ctx, 46, 178, 448, 524, 28); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = '#991B1B';
+    ctx.fillText('🥚 我的宝库 · 图鉴', WORLD_W / 2, 218);
+    ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#78350F';
+    ctx.fillText(`累计偷蛋：${save.totalEggs || 0} 枚  |  最高第 ${save.maxLevel || 1} 关`, WORLD_W / 2, 242);
+
+    // 3 Egg Tier Cards
+    const tiers = [['golden', '金蛋'], ['jade', '玉蛋'], ['dragon', '龙蛋']];
+    tiers.forEach(([key, label], i) => {
+      const cx = 74 + i * 136;
+      const m = EGG_META[key];
+      ctx.fillStyle = '#FEF3C7'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 2;
+      rr(ctx, cx, 258, 120, 74, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = m.color1; ctx.strokeStyle = '#5C2D12'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(cx + 32, 295, 13, 17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#78350F';
+      ctx.fillText(label, cx + 80, 289);
+      ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#B45309';
+      ctx.fillText(`×${(save.eggCounts && save.eggCounts[key]) || 0}`, cx + 80, 312);
+    });
+
+    // 3 Map Theme Badges
+    ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#78350F';
+    ctx.fillText('已解锁地图场景', WORLD_W / 2, 358);
+    MAP_THEMES.forEach((mt, i) => {
+      const mx = 74 + i * 136;
+      const unlocked = (save.maxLevel || 1) >= mt.minLevel;
+      ctx.fillStyle = unlocked ? '#DCFCE7' : '#E5E7EB';
+      ctx.strokeStyle = unlocked ? '#16A34A' : '#9CA3AF';
+      ctx.lineWidth = 2;
+      rr(ctx, mx, 368, 120, 38, 10); ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = unlocked ? '#166534' : '#6B7280';
+      ctx.fillText(unlocked ? `✓ ${mt.shortName}` : `🔒 Lv.${mt.minLevel}`, mx + 60, 391);
+    });
+
+    // 10 Guard Portraits Grid (5x2 — tap unlocked card to replay!)
+    ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#78350F';
+    ctx.fillText('选择关卡（点已解锁重玩，旧关奖励×½）', WORLD_W / 2, 434);
+    LEVEL_ROSTER.forEach((def, idx) => {
+      const col = idx % 5;
+      const row = Math.floor(idx / 5);
+      const gx = 68 + col * 82;
+      const gy = 448 + row * 86;
+      const unlocked = (save.maxLevel || 1) >= def.level;
+      const isCurrent = save.level === def.level;
+      const isCleared = def.level < (save.maxLevel || 1);
+      ctx.fillStyle = unlocked ? (isCurrent ? '#FEE2E2' : '#FEF9C3') : '#E5E7EB';
+      ctx.strokeStyle = isCurrent ? '#DC2626' : (unlocked ? '#D97706' : '#9CA3AF');
+      ctx.lineWidth = isCurrent ? 2.6 : 1.8;
+      rr(ctx, gx, gy, 74, 76, 12); ctx.fill(); ctx.stroke();
+      const gImg = guardImgs[def.sprite];
+      if (unlocked && gImg && gImg.width > 0) {
+        const gw = Math.min(46, (gImg.width / gImg.height) * 46);
+        ctx.drawImage(gImg, gx + 37 - gw / 2, gy + 8, gw, 46);
+      } else {
+        ctx.font = 'bold 20px sans-serif'; ctx.fillStyle = '#9CA3AF';
+        ctx.fillText('?', gx + 37, gy + 40);
+      }
+      ctx.font = 'bold 10px sans-serif'; ctx.fillStyle = unlocked ? '#78350F' : '#6B7280';
+      ctx.fillText(unlocked ? def.name : `Lv.${def.level}`, gx + 37, gy + 66);
+      if (isCurrent) {
+        ctx.fillStyle = '#DC2626'; rr(ctx, gx + 4, gy + 3, 28, 13, 4); ctx.fill();
+        ctx.font = 'bold 9px sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('当前', gx + 18, gy + 12.5);
+      } else if (isCleared) {
+        ctx.fillStyle = '#0284C7'; rr(ctx, gx + 4, gy + 3, 26, 13, 4); ctx.fill();
+        ctx.font = 'bold 9px sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('½币', gx + 17, gy + 12.5);
+      }
+    });
+
+    drawBtn(BTNS.hoardClose, '关闭', '#DC2626', '#7F1D1D', '#FFFBEB');
+  }
+
+  if (phase === 'caught') {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(43,27,20,0.56)'; ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
+    ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#784824'; ctx.lineWidth = 4;
+    rr(ctx, 75, 320, 390, 270, 26); ctx.fill(); ctx.stroke();
+    ctx.font = 'bold 26px sans-serif'; ctx.fillStyle = '#991B1B'; ctx.textAlign = 'center';
+    ctx.fillText('被抓住了！', WORLD_W / 2, 378);
+    ctx.font = '14px sans-serif'; ctx.fillStyle = '#78350F';
+    ctx.fillText('看广告立即带蛋复活并无敌 5.5 秒', WORLD_W / 2, 412);
+    if (!reviveUsed) drawBtn(BTNS.revive, '📺 看广告复活', '#F59E0B', '#92400E', '#451A03');
+    drawBtn(BTNS.retry, '重新开始', '#FDE68A', '#784824', '#451A03');
+  }
+
+  if (phase === 'settings') {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(43,27,20,0.56)'; ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
+    ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#784824'; ctx.lineWidth = 4;
+    rr(ctx, 75, 330, 390, 250, 26); ctx.fill(); ctx.stroke();
+    ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = '#991B1B'; ctx.textAlign = 'center';
+    ctx.fillText('设置 · 摇杆模式', WORLD_W / 2, 392);
+    drawBtn(BTNS.setFixed, '固定摇杆', save.joystickMode === 'fixed' ? '#FCA5A5' : '#FDE68A', '#784824', '#451A03');
+    drawBtn(BTNS.setFloat, '跟随摇杆', save.joystickMode === 'floating' ? '#FCA5A5' : '#FDE68A', '#784824', '#451A03');
+    drawBtn(BTNS.setClose, '确定', '#DC2626', '#7F1D1D', '#FFF');
+  }
+
+  if (phase === 'ad') {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(43,27,20,0.68)'; ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
+    ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#784824'; ctx.lineWidth = 4;
+    rr(ctx, 85, 340, 370, 200, 24); ctx.fill(); ctx.stroke();
+    ctx.font = 'bold 22px sans-serif'; ctx.fillStyle = '#991B1B'; ctx.textAlign = 'center';
+    ctx.fillText('激励视频演示 (IAA)', WORLD_W / 2, 412);
+    ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#B45309';
+    ctx.fillText(`${adLeft} 秒后发放奖励`, WORLD_W / 2, 464);
+  }
+
+  ctx.restore();
+
+  if (alertFlash > 0) {
+    ctx.strokeStyle = `rgba(220,38,38,${alertFlash * 0.65})`;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(0, 0, vw, vh);
+  }
+}
+
+function drawGameIcon(kind, cx, cy, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (kind === 'coin') {
+    ctx.fillStyle = '#FACC15'; ctx.strokeStyle = '#92400E'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FEF9C3';
+    ctx.beginPath(); ctx.arc(-r * 0.25, -r * 0.25, r * 0.28, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#B45309';
+    ctx.fillRect(-r * 0.26, -r * 0.26, r * 0.52, r * 0.52);
+  } else if (kind === 'video') {
+    ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#78350F'; ctx.lineWidth = 1.8;
+    rr(ctx, -r * 1.15, -r * 0.85, r * 2.3, r * 1.7, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.35, -r * 0.42); ctx.lineTo(r * 0.5, 0); ctx.lineTo(-r * 0.35, r * 0.42);
+    ctx.closePath(); ctx.fill();
+  } else if (kind === 'bolt') {
+    ctx.fillStyle = '#FDE047'; ctx.strokeStyle = '#78350F'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.15, -r * 1.05); ctx.lineTo(-r * 0.65, r * 0.08); ctx.lineTo(0, r * 0.08);
+    ctx.lineTo(-r * 0.25, r * 1.05); ctx.lineTo(r * 0.65, -r * 0.12); ctx.lineTo(r * 0.05, -r * 0.12);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (kind === 'paw') {
+    ctx.fillStyle = '#93C5FD'; ctx.strokeStyle = '#1E3A8A'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(0, r * 0.25, r * 0.52, r * 0.42, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    [[-0.55, -0.35], [-0.2, -0.68], [0.2, -0.68], [0.55, -0.35]].forEach(([dx, dy]) => {
+      ctx.beginPath(); ctx.arc(dx * r, dy * r, r * 0.22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+  } else if (kind === 'ingot') {
+    ctx.fillStyle = '#FBBF24'; ctx.strokeStyle = '#78350F'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.95, 0); ctx.quadraticCurveTo(0, -r * 0.85, r * 0.95, 0);
+    ctx.lineTo(r * 0.6, r * 0.62); ctx.quadraticCurveTo(0, r * 0.85, -r * 0.6, r * 0.62);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath(); ctx.ellipse(0, -r * 0.15, r * 0.42, r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === 'egg') {
+    ctx.fillStyle = '#FACC15'; ctx.strokeStyle = '#78350F'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 0.72, r * 0.95, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FEF9C3';
+    ctx.beginPath(); ctx.ellipse(-r * 0.2, -r * 0.28, r * 0.2, r * 0.32, -0.3, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === 'gear') {
+    ctx.fillStyle = '#FDE68A'; ctx.strokeStyle = '#78350F'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.save(); ctx.rotate(a);
+      ctx.fillRect(-r * 0.24, -r * 0.95, r * 0.48, r * 0.42);
+      ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#4B2B18';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === 'sound' || kind === 'mute') {
+    ctx.fillStyle = '#FDE68A'; ctx.strokeStyle = '#78350F'; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.75, -r * 0.35); ctx.lineTo(-r * 0.32, -r * 0.35);
+    ctx.lineTo(r * 0.18, -r * 0.75); ctx.lineTo(r * 0.18, r * 0.75);
+    ctx.lineTo(-r * 0.32, r * 0.35); ctx.lineTo(-r * 0.75, r * 0.35);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (kind === 'sound') {
+      ctx.strokeStyle = '#FDE68A'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(r * 0.22, 0, r * 0.42, -0.7, 0.7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.22, 0, r * 0.7, -0.7, 0.7); ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(r * 0.35, -r * 0.45); ctx.lineTo(r * 0.9, r * 0.45); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(r * 0.9, -r * 0.45); ctx.lineTo(r * 0.35, r * 0.45); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawBtn(b, text, fill, stroke, textCol) {
+  ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 2.5;
+  rr(ctx, b.x, b.y, b.w, b.h, Math.min(18, b.h / 2)); ctx.fill(); ctx.stroke();
+  ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = textCol; ctx.textAlign = 'center';
+  ctx.fillText(text, b.x + b.w / 2, b.y + b.h / 2 + 5);
+}
+
+function drawBtnWithIcon(b, iconKind, text, fill, stroke, textCol) {
+  ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 2.5;
+  rr(ctx, b.x, b.y, b.w, b.h, Math.min(18, b.h / 2)); ctx.fill(); ctx.stroke();
+  drawGameIcon(iconKind, b.x + b.w / 2 - 44, b.y + b.h / 2, 10);
+  ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = textCol; ctx.textAlign = 'center';
+  ctx.fillText(text, b.x + b.w / 2 + 10, b.y + b.h / 2 + 5);
+}
+
+function drawUpg(b, iconKind, label, lvl, cost) {
+  ctx.globalAlpha = save.coins >= cost ? 1 : 0.56;
+  ctx.fillStyle = 'rgba(75,43,24,0.94)'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 2;
+  rr(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill(); ctx.stroke();
+  drawGameIcon(iconKind, b.x + b.w / 2 - 22, b.y + 15, 7.5);
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#FFFBEB'; ctx.fillText(label, b.x + b.w / 2 - 10, b.y + 19);
+  ctx.textAlign = 'center';
+  ctx.font = '11px sans-serif'; ctx.fillStyle = '#FDE68A'; ctx.fillText(`Lv.${lvl + 1}`, b.x + b.w / 2, b.y + 34);
+  drawGameIcon('coin', b.x + b.w / 2 - 18, b.y + 46, 6.2);
+  ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#4ADE80'; ctx.textAlign = 'left';
+  ctx.fillText(`${cost}`, b.x + b.w / 2 - 7, b.y + 50);
+  ctx.globalAlpha = 1;
+}
+
+ensureBgm();
+loop();

@@ -1,370 +1,144 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>小狐狸偷金蛋 · Steal the Golden Egg</title>
-    <style>
-      * {
-        box-sizing: border-box;
-        -webkit-tap-highlight-color: transparent;
-        user-select: none;
-      }
-      html, body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        background: #2b1b14;
-        font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
-      }
-      #app {
-        position: relative;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-      }
-      canvas {
-        display: block;
-        width: 100%;
-        height: 100%;
-        touch-action: none;
-      }
-      /* Unified non-overlapping top HUD stack */
-      .top-hud {
-        position: absolute;
-        top: max(8px, env(safe-area-inset-top));
-        left: 8px;
-        right: 8px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 6px;
-        pointer-events: none;
-        z-index: 10;
-      }
-      .top-bar {
-        width: 100%;
-        max-width: 480px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: nowrap;
-      }
-      .pill {
-        pointer-events: auto;
-        background: rgba(75, 43, 24, 0.92);
-        border: 2px solid #e7b56b;
-        border-radius: 999px;
-        padding: 4px 10px;
-        font-weight: 900;
-        font-size: 13px;
-        line-height: 1.2;
-        color: #fff7dc;
-        box-shadow: 0 2px 0 rgba(43, 27, 20, 0.55);
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        white-space: nowrap;
-        flex-shrink: 0;
-      }
-      .pill-level {
-        flex-shrink: 1;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-size: 12px;
-      }
-      .icon-group {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        flex-shrink: 0;
-        pointer-events: auto;
-      }
-      .pill-btn {
-        cursor: pointer;
-        width: 34px;
-        height: 30px;
-        padding: 0;
-        background: rgba(75, 43, 24, 0.92);
-        border: 2px solid #e7b56b;
-        color: #fff7dc;
-        font-weight: 900;
-        font-size: 11px;
-        border-radius: 999px;
-        box-shadow: 0 2px 0 rgba(43, 27, 20, 0.55);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        white-space: nowrap;
-      }
-      .pill-btn:active {
-        transform: translateY(1px);
-      }
-      .hint-banner {
-        background: rgba(59, 31, 15, 0.78);
-        border: 1.5px solid rgba(231, 181, 107, 0.85);
-        color: #fef3c7;
-        font-size: 11px;
-        font-weight: 800;
-        padding: 3px 11px;
-        border-radius: 999px;
-        white-space: nowrap;
-        max-width: 92vw;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .hint-banner.alert {
-        background: rgba(220, 38, 38, 0.94);
-        border-color: #fef08a;
-        color: #ffffff;
-      }
-      /* Compact bottom dock */
-      .bottom-dock {
-        position: absolute;
-        bottom: max(8px, env(safe-area-inset-bottom));
-        left: 50%;
-        transform: translateX(-50%);
-        width: min(96%, 420px);
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-        z-index: 10;
-      }
-      .ad-row {
-        display: flex;
-        gap: 6px;
-      }
-      .ad-btn {
-        flex: 1;
-        min-width: 0;
-        cursor: pointer;
-        border: 2px solid #fef08a;
-        border-radius: 999px;
-        padding: 5px 6px;
-        background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
-        color: #ffffff;
-        font-size: 11px;
-        font-weight: 900;
-        box-shadow: 0 2px 0 rgba(7, 89, 133, 0.65);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 3px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .ad-btn.gold {
-        background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
-        color: #451a03;
-        box-shadow: 0 2px 0 rgba(120, 53, 15, 0.65);
-      }
-      .ad-btn:disabled {
-        opacity: 0.7;
-        cursor: default;
-      }
-      .upgrade-row {
-        display: flex;
-        gap: 5px;
-      }
-      .upg-btn {
-        flex: 1;
-        min-width: 0;
-        cursor: pointer;
-        border: 2px solid #e7b56b;
-        border-radius: 12px;
-        padding: 4px 3px;
-        background: rgba(75, 43, 24, 0.94);
-        color: #fffbeb;
-        box-shadow: 0 2px 0 rgba(43, 27, 20, 0.6);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        line-height: 1.18;
-      }
-      .upg-btn .name {
-        font-size: 10.5px;
-        font-weight: 900;
-        white-space: nowrap;
-      }
-      .upg-btn .lvl {
-        font-size: 9.5px;
-        color: #fde68a;
-        font-weight: 700;
-      }
-      .upg-btn .cost {
-        font-size: 10.5px;
-        font-weight: 900;
-        color: #4ade80;
-        white-space: nowrap;
-      }
-      .upg-btn:disabled {
-        opacity: 0.56;
-        cursor: default;
-      }
-      .overlay {
-        position: absolute;
-        inset: 0;
-        background: rgba(43, 27, 20, 0.56);
-        backdrop-filter: blur(3px);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 30;
-        padding: 18px;
-      }
-      .card {
-        width: min(100%, 330px);
-        background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
-        border: 3.5px solid #784824;
-        border-radius: 26px;
-        padding: 22px 18px;
-        text-align: center;
-        box-shadow: 0 10px 0 rgba(59, 31, 15, 0.5);
-      }
-      .card h1, .card h2 {
-        margin: 0 0 8px;
-        color: #991b1b;
-        font-size: 24px;
-        font-weight: 900;
-      }
-      .card p {
-        margin: 0 0 16px;
-        color: #78350f;
-        font-size: 13px;
-        font-weight: 700;
-        line-height: 1.4;
-      }
-      .big-btn {
-        width: 100%;
-        cursor: pointer;
-        border: 3px solid #7f1d1d;
-        border-radius: 16px;
-        padding: 12px 14px;
-        font-size: 17px;
-        font-weight: 900;
-        color: #fffbeb;
-        background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
-        box-shadow: 0 4px 0 #7f1d1d;
-        margin-bottom: 9px;
-      }
-      .big-btn.gold {
-        background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
-        border-color: #92400e;
-        color: #451a03;
-        box-shadow: 0 4px 0 #92400e;
-      }
-      .big-btn.secondary {
-        background: #fde68a;
-        border-color: #784824;
-        color: #451a03;
-        box-shadow: 0 3px 0 rgba(75, 43, 24, 0.4);
-        font-size: 14px;
-        padding: 9px 12px;
-        margin-bottom: 0;
-      }
-      .hidden {
-        display: none !important;
-      }
-      .hero-preview {
-        width: 104px;
-        height: 104px;
-        object-fit: contain;
-        margin-bottom: 4px;
-        filter: drop-shadow(0 6px 8px rgba(60, 35, 20, 0.25));
-      }
-    </style>
-    <script type="module" crossorigin src="./assets/index-lemYYCWs.js"></script>
-  </head>
-  <body>
-    <div id="app">
-      <canvas id="game"></canvas>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>小狐狸偷金蛋 · Steal the Golden Egg</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #2B1B14; touch-action: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+<script>
+(function () {
+  var c = null;
+  var touchStartCbs = [], touchMoveCbs = [], touchEndCbs = [];
 
-      <div class="top-hud">
-        <div class="top-bar">
-          <div class="pill" id="coins-pill">🪙 <span id="coins-val">0</span></div>
-          <div class="pill pill-level" id="eggs-pill">🥚 <span id="eggs-val">Lv.1 · 0/5</span></div>
-          <div class="icon-group">
-            <button class="pill-btn" id="btn-lang">中</button>
-            <button class="pill-btn" id="btn-settings">⚙️</button>
-            <button class="pill-btn" id="btn-sound">🔊</button>
-          </div>
-        </div>
-        <div class="hint-banner" id="hint-banner"></div>
-      </div>
+  function normTouch(clientX, clientY, id) {
+    return { clientX: clientX, clientY: clientY, identifier: id == null ? 0 : id };
+  }
 
-      <div class="bottom-dock" id="bottom-dock">
-        <div class="ad-row">
-          <button class="ad-btn" id="btn-ad-speed">📺 2× ⚡</button>
-          <button class="ad-btn gold" id="btn-ad-coin">📺 2× 🪙</button>
-        </div>
-        <div class="upgrade-row">
-          <button class="upg-btn" id="btn-upg-speed">
-            <span class="name" id="lbl-speed">⚡ 速度</span>
-            <span class="lvl" id="lvl-speed">Lv.1</span>
-            <span class="cost" id="cost-speed">🪙 35</span>
-          </button>
-          <button class="upg-btn" id="btn-upg-stealth">
-            <span class="name" id="lbl-stealth">🐾 潜行</span>
-            <span class="lvl" id="lvl-stealth">Lv.1</span>
-            <span class="cost" id="cost-stealth">🪙 40</span>
-          </button>
-          <button class="upg-btn" id="btn-upg-value">
-            <span class="name" id="lbl-value">💰 价值</span>
-            <span class="lvl" id="lvl-value">Lv.1</span>
-            <span class="cost" id="cost-value">🪙 50</span>
-          </button>
-        </div>
-      </div>
+  function fire(list, touches) {
+    var ev = { touches: touches, changedTouches: touches };
+    for (var i = 0; i < list.length; i++) list[i](ev);
+  }
 
-      <!-- Title Overlay -->
-      <div class="overlay" id="overlay-title">
-        <div class="card">
-          <img class="hero-preview" src="./assets/sprite_fox.webp" alt="Fox" />
-          <h1 id="title-text">小狐狸偷金蛋</h1>
-          <p id="subtitle-text">潜行抢蛋 · 躲开守卫 · 升级逃跑</p>
-          <button class="big-btn" id="btn-play">开始偷蛋</button>
-        </div>
-      </div>
+  window.wx = {
+    createCanvas: function () {
+      if (!c) {
+        c = document.createElement('canvas');
+        document.body.appendChild(c);
 
-      <!-- Caught Overlay -->
-      <div class="overlay hidden" id="overlay-caught">
-        <div class="card">
-          <img class="hero-preview" src="./assets/sprite_pug.webp" alt="Guard" />
-          <h2 id="caught-title">被抓住了！</h2>
-          <p id="caught-sub">看广告立即带蛋复活并冲刺</p>
-          <button class="big-btn gold" id="btn-revive">📺 看广告复活</button>
-          <button class="big-btn secondary" id="btn-retry">重新开始</button>
-        </div>
-      </div>
+        // Touch events
+        c.addEventListener('touchstart', function (e) {
+          e.preventDefault();
+          var ts = [];
+          for (var i = 0; i < e.touches.length; i++) {
+            ts.push(normTouch(e.touches[i].clientX, e.touches[i].clientY, e.touches[i].identifier));
+          }
+          fire(touchStartCbs, ts);
+        }, { passive: false });
 
-      <!-- Settings Overlay (Fixed vs Floating Joystick) -->
-      <div class="overlay hidden" id="overlay-settings">
-        <div class="card">
-          <h2 id="set-title">设置</h2>
-          <p id="set-joy-lbl">摇杆模式</p>
-          <div style="display:flex;gap:8px;margin-bottom:14px;">
-            <button class="big-btn secondary" id="btn-joy-fixed" style="flex:1;margin:0;">固定摇杆</button>
-            <button class="big-btn secondary" id="btn-joy-float" style="flex:1;margin:0;">跟随摇杆</button>
-          </div>
-          <button class="big-btn" id="btn-set-close" style="margin-bottom:0;">确定</button>
-        </div>
-      </div>
+        c.addEventListener('touchmove', function (e) {
+          e.preventDefault();
+          var ts = [];
+          for (var i = 0; i < e.touches.length; i++) {
+            ts.push(normTouch(e.touches[i].clientX, e.touches[i].clientY, e.touches[i].identifier));
+          }
+          fire(touchMoveCbs, ts);
+        }, { passive: false });
 
-      <!-- Mock Rewarded Video Overlay (IAA preview) -->
-      <div class="overlay hidden" id="overlay-ad">
-        <div class="card">
-          <div style="font-size:44px;margin-bottom:6px;">📺</div>
-          <h2 id="ad-title">激励视频演示 (IAA)</h2>
-          <p id="ad-sub">正式版将接入微信/抖音激励广告</p>
-          <p style="font-size:19px;color:#b45309;margin-bottom:0;" id="ad-countdown">2 s</p>
-        </div>
-      </div>
-    </div>
+        c.addEventListener('touchend', function (e) {
+          e.preventDefault();
+          fire(touchEndCbs, []);
+        }, { passive: false });
 
-  </body>
+        c.addEventListener('touchcancel', function () {
+          fire(touchEndCbs, []);
+        }, { passive: false });
+
+        // Mouse fallback for desktop browsers
+        var mouseDown = false;
+        c.addEventListener('mousedown', function (e) {
+          mouseDown = true;
+          fire(touchStartCbs, [normTouch(e.clientX, e.clientY, 1)]);
+        });
+        window.addEventListener('mousemove', function (e) {
+          if (!mouseDown) return;
+          fire(touchMoveCbs, [normTouch(e.clientX, e.clientY, 1)]);
+        });
+        window.addEventListener('mouseup', function () {
+          if (!mouseDown) return;
+          mouseDown = false;
+          fire(touchEndCbs, []);
+        });
+      }
+      return c;
+    },
+    getSystemInfoSync: function () {
+      return {
+        windowWidth: window.innerWidth,
+        windowHeight: window.innerHeight,
+        pixelRatio: window.devicePixelRatio || 1,
+        safeArea: {
+          top: 0,
+          bottom: window.innerHeight,
+          left: 0,
+          right: window.innerWidth,
+          width: window.innerWidth,
+          height: window.innerHeight
+        }
+      };
+    },
+    getStorageSync: function (k) {
+      try {
+        var raw = localStorage.getItem(k);
+        return raw ? JSON.parse(raw) : '';
+      } catch (e) { return ''; }
+    },
+    setStorageSync: function (k, v) {
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+    },
+    createImage: function () {
+      return new Image();
+    },
+    createInnerAudioContext: function () {
+      var a = new Audio();
+      var onEndedCbs = [], onErrorCbs = [];
+      a.addEventListener('ended', function () {
+        for (var i = 0; i < onEndedCbs.length; i++) onEndedCbs[i]();
+      });
+      a.addEventListener('error', function () {
+        for (var i = 0; i < onErrorCbs.length; i++) onErrorCbs[i]();
+      });
+      var ctxObj = {
+        get src() { return a.src; },
+        set src(v) { a.src = v; },
+        get loop() { return a.loop; },
+        set loop(v) { a.loop = v; },
+        get volume() { return a.volume; },
+        set volume(v) { a.volume = Math.max(0, Math.min(1, v)); },
+        play: function () { var p = a.play(); if (p && p.catch) p.catch(function () {}); },
+        pause: function () { a.pause(); },
+        stop: function () { a.pause(); try { a.currentTime = 0; } catch (e) {} },
+        seek: function (t) { try { a.currentTime = t; } catch (e) {} },
+        destroy: function () { a.pause(); a.src = ''; },
+        onEnded: function (fn) { onEndedCbs.push(fn); },
+        onError: function (fn) { onErrorCbs.push(fn); }
+      };
+      return ctxObj;
+    },
+    onTouchStart: function (fn) { touchStartCbs.push(fn); },
+    onTouchMove: function (fn) { touchMoveCbs.push(fn); },
+    onTouchEnd: function (fn) { touchEndCbs.push(fn); }
+  };
+})();
+</script>
+<script src="game.js"></script>
+</body>
 </html>
