@@ -945,46 +945,14 @@ function render() {
   const themeIdx = getThemeIndex(save.level);
   const activeBg = (bgImgs[themeIdx] && bgImgs[themeIdx].width > 0) ? bgImgs[themeIdx] : bgImg;
 
-  // Seamless full-bleed sky & dock band (zero stretched roofs, zero seams on all 3 maps!)
+  // Full-bleed stretched background across entire screen height (zero bands, zero seams!)
   if (activeBg.width > 0) {
-    const worldTopPx = offsetY + sy * scale;
-    const worldBotPx = offsetY + WORLD_H * scale + sy * scale;
-    const worldLeftPx = offsetX + sx * scale;
-    const worldDrawW = WORLD_W * scale;
-    if (worldTopPx > 0) {
-      // Pure smooth sky gradient matched to each map's exact top atmosphere
-      const topSolid = themeIdx === 1 ? '#183546' : themeIdx === 2 ? '#C49A5A' : '#8E795E';
-      const topMid = themeIdx === 1 ? '#204558' : themeIdx === 2 ? '#D8B372' : '#A99476';
-      const tg = ctx.createLinearGradient(0, 0, 0, worldTopPx + 36);
-      tg.addColorStop(0, topSolid);
-      tg.addColorStop(0.68, topMid);
-      tg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = tg;
-      ctx.fillRect(0, 0, vw, worldTopPx + 36);
-    }
-    if (worldBotPx < vh) {
-      // Smooth warm courtyard-stone / dark-wood dock gradient under the bottom buttons
-      const botTop = themeIdx === 1 ? '#5F6B6E' : themeIdx === 2 ? '#B59B6F' : '#8F7F6B';
-      const botDeep = themeIdx === 1 ? '#213138' : themeIdx === 2 ? '#4D351E' : '#3E2B1F';
-      const bg = ctx.createLinearGradient(0, worldBotPx - 28, 0, vh);
-      bg.addColorStop(0, 'rgba(0,0,0,0)');
-      bg.addColorStop(0.28, botTop);
-      bg.addColorStop(1, botDeep);
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, worldBotPx - 28, vw, vh - worldBotPx + 28);
-    }
-    if (worldLeftPx > 0) {
-      const stripSrcW = Math.max(8, Math.floor(activeBg.width * 0.04));
-      ctx.drawImage(activeBg, 0, 0, stripSrcW, activeBg.height, 0, worldTopPx, worldLeftPx + 2, WORLD_H * scale);
-      ctx.drawImage(activeBg, activeBg.width - stripSrcW, 0, stripSrcW, activeBg.height, worldLeftPx + worldDrawW - 2, worldTopPx, vw - (worldLeftPx + worldDrawW) + 2, WORLD_H * scale);
-    }
+    ctx.drawImage(activeBg, 0, 0, vw, vh);
   }
 
   ctx.save();
   ctx.translate(offsetX + sx * scale, offsetY + sy * scale);
   ctx.scale(scale, scale);
-
-  if (activeBg.width > 0) ctx.drawImage(activeBg, 0, 0, WORLD_W, WORLD_H);
 
   // Safe zone (subtle fill + crisp readable label matching exact hitbox!)
   ctx.fillStyle = deliveredFlash > 0 ? 'rgba(254,240,138,0.28)' : 'rgba(52,211,153,0.12)';
