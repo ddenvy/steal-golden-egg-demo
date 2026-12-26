@@ -1936,13 +1936,13 @@ function buildPosterCanvas(mode) {
   pc.font = 'bold 18px sans-serif'; pc.fillStyle = '#78350F';
   pc.fillText(`金蛋 ${ec.golden || 0} · 玉蛋 ${ec.jade || 0} · 龙蛋 ${ec.dragon || 0}`, PW / 2, 654);
 
-  // Footer CTA bar
+  // Footer CTA bar (clean direct-share wording, no search prompt!)
   pc.fillStyle = '#4B2B18';
   rr(pc, 64, 700, PW - 128, 86, 20); pc.fill();
-  pc.font = 'bold 20px sans-serif'; pc.fillStyle = '#FEF08A';
-  pc.fillText('微信搜索「小狐狸偷金蛋」', PW / 2, 738);
+  pc.font = 'bold 21px sans-serif'; pc.fillStyle = '#FEF08A';
+  pc.fillText('小狐狸偷金蛋 · 你敢来挑战吗？', PW / 2, 738);
   pc.font = '15px sans-serif'; pc.fillStyle = '#FFFBEB';
-  pc.fillText('长按保存海报 · 发好友 / 朋友圈一起挑战', PW / 2, 768);
+  pc.fillText('长按保存图片 · 直接分享好友 / 朋友圈', PW / 2, 768);
 
   return pCanvas;
 }
