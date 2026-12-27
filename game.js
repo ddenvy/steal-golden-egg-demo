@@ -362,6 +362,8 @@ let adKind = '';
 let adLeft = 0;
 let adTimer = null;
 let levelClearInfo = null; // { clearedLevel, bonus, doubled, unlockedMap, nextLevel }
+let posterMode = 'hoard';
+let posterReturnPhase = 'hoard';
 let fireworks = [];
 let confetti = [];
 let fwCooldown = 0;
@@ -422,6 +424,9 @@ const BTNS = {
   lvlNext: { x: 274, y: 572, w: 156, h: 48 },
   hoardShare: { x: 82, y: 632, w: 184, h: 48 },
   hoardClose: { x: 280, y: 632, w: 178, h: 48 },
+  posterSave: { x: 54, y: 760, w: 168, h: 48 },
+  posterShare: { x: 232, y: 760, w: 138, h: 48 },
+  posterClose: { x: 380, y: 760, w: 106, h: 48 },
   setFixed: { x: 105, y: 430, w: 158, h: 52 },
   setFloat: { x: 277, y: 430, w: 158, h: 52 },
   setClose: { x: 115, y: 502, w: 310, h: 52 },
@@ -627,6 +632,25 @@ wx.onTouchStart((e) => {
       loadLevel();
       if (pendingOfflineCoins > 0) phase = 'offline';
       else phase = 'playing';
+    }
+    return;
+  }
+  if (phase === 'poster') {
+    if (hitBtn(pt.x, pt.y, BTNS.posterSave)) {
+      exportMainCanvasPoster();
+      return;
+    }
+    if (hitBtn(pt.x, pt.y, BTNS.posterShare)) {
+      if (typeof wx !== 'undefined' && wx.shareAppMessage) {
+        try { wx.shareAppMessage(getSharePayload()); } catch (e) {}
+      } else {
+        exportMainCanvasPoster();
+      }
+      return;
+    }
+    if (hitBtn(pt.x, pt.y, BTNS.posterClose)) {
+      phase = posterReturnPhase || 'playing';
+      return;
     }
     return;
   }
@@ -1739,6 +1763,10 @@ function render() {
     ctx.globalAlpha = 1;
   }
 
+  if (phase === 'poster') {
+    drawMainPosterView();
+    return;
+  }
   if (phase === 'offline') {
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2249,21 +2277,13 @@ function shareAchievement() {
 }
 
 // Generate crisp shareable poster (540x860) for WeChat Moments & Friends!
-function buildPosterCanvas(mode) {
-  const PW = 540, PH = 860;
-  let pCanvas = null;
-  if (typeof document !== 'undefined' && document.createElement) {
-    pCanvas = document.createElement('canvas');
-  } else if (typeof wx !== 'undefined' && wx.createOffscreenCanvas) {
-    pCanvas = wx.createOffscreenCanvas({ type: '2d', width: PW, height: PH });
-  } else if (typeof wx !== 'undefined' && wx.createCanvas) {
-    pCanvas = wx.createCanvas();
-  }
-  if (!pCanvas) return null;
-  pCanvas.width = PW;
-  pCanvas.height = PH;
-  const pc = pCanvas.getContext('2d');
+function sharePoster(mode) {
+  posterMode = mode || 'hoard';
+  posterReturnPhase = phase === 'levelup' ? 'levelup' : (phase === 'hoard' ? 'hoard' : 'playing');
+  phase = 'poster';
+}
 
+function drawPosterContent(pc, PW, PH, mode) {
   // Background art
   const bg = (splashBg && splashBg.width > 0) ? splashBg : bgImg;
   if (bg && bg.width > 0) {
@@ -2277,113 +2297,133 @@ function buildPosterCanvas(mode) {
   pc.fillRect(0, 0, PW, PH);
 
   // Cream & gold fairytale card
-  pc.fillStyle = '#FFFBEB'; pc.strokeStyle = '#D97706'; pc.lineWidth = 8;
-  rr(pc, 34, 46, PW - 68, PH - 92, 32); pc.fill(); pc.stroke();
-  pc.strokeStyle = '#784824'; pc.lineWidth = 3;
-  rr(pc, 46, 58, PW - 92, PH - 116, 24); pc.stroke();
+  pc.fillStyle = '#FFFBEB'; pc.strokeStyle = '#D97706'; pc.lineWidth = 7;
+  rr(pc, 34, 42, PW - 68, PH - 84, 30); pc.fill(); pc.stroke();
+  pc.strokeStyle = '#784824'; pc.lineWidth = 2.5;
+  rr(pc, 46, 54, PW - 92, PH - 108, 22); pc.stroke();
 
-  // Top title & badge
   const isFunny = mode === 'funny';
   pc.textAlign = 'center';
-  pc.font = 'bold 42px sans-serif';
+  pc.font = 'bold 38px sans-serif';
   pc.lineWidth = 6; pc.strokeStyle = '#451A03';
-  pc.strokeText('小狐狸偷金蛋', PW / 2, 128);
-  pc.fillStyle = '#FEF08A'; pc.fillText('小狐狸偷金蛋', PW / 2, 128);
+  pc.strokeText('小狐狸偷金蛋', PW / 2, 114);
+  pc.fillStyle = '#FEF08A'; pc.fillText('小狐狸偷金蛋', PW / 2, 114);
 
   pc.fillStyle = isFunny ? '#DC2626' : '#0284C7';
-  rr(pc, PW / 2 - 92, 148, 184, 34, 17); pc.fill();
-  pc.font = 'bold 16px sans-serif'; pc.fillStyle = '#FFFBEB';
-  pc.fillText(isFunny ? '搞笑翻车瞬间' : (mode === 'levelup' ? '最新通关战绩' : '我的宝库战绩'), PW / 2, 171);
+  rr(pc, PW / 2 - 90, 130, 180, 32, 16); pc.fill();
+  pc.font = 'bold 15px sans-serif'; pc.fillStyle = '#FFFBEB';
+  pc.fillText(isFunny ? '搞笑翻车瞬间' : (mode === 'levelup' ? '最新通关战绩' : '我的宝库战绩'), PW / 2, 151);
 
   // Hero illustration + glowing circle
   pc.fillStyle = isFunny ? '#FEE2E2' : '#FEF3C7';
   pc.strokeStyle = isFunny ? '#EF4444' : '#F59E0B';
   pc.lineWidth = 4;
-  pc.beginPath(); pc.arc(PW / 2, 320, 114, 0, Math.PI * 2); pc.fill(); pc.stroke();
+  pc.beginPath(); pc.arc(PW / 2, 278, 98, 0, Math.PI * 2); pc.fill(); pc.stroke();
   const hero = (isFunny && foxScaredImg && foxScaredImg.width > 0) ? foxScaredImg : foxImg;
   if (hero && hero.width > 0) {
-    const hH = 186;
+    const hH = 160;
     const hW = (hero.width / hero.height) * hH;
-    pc.drawImage(hero, PW / 2 - hW / 2, 320 - hH / 2 + 4, hW, hH);
+    pc.drawImage(hero, PW / 2 - hW / 2, 278 - hH / 2 + 4, hW, hH);
   }
   const guardDef = getLevelDef(save.maxLevel || 1);
   const gImg = guardImgs[guardDef.sprite];
   if (gImg && gImg.width > 0) {
-    const gw = Math.min(82, (gImg.width / gImg.height) * 82);
-    pc.drawImage(gImg, PW / 2 + 86, 336, gw, 82);
+    const gw = Math.min(72, (gImg.width / gImg.height) * 72);
+    pc.drawImage(gImg, PW / 2 + 78, 294, gw, 72);
   }
 
   // Stats row (3 clean cards)
-  const ec = save.eggCounts || { golden: 0, jade: 0, dragon: 0 };
+  const ec = save.eggCounts || { golden: 0, jade: 0, dragon: 0, phoenix: 0 };
   const stats = [
     ['最高关卡', `第 ${save.maxLevel || 1} 关`],
     ['累计偷蛋', `${save.totalEggs || 0} 枚`],
-    ['龙蛋收藏', `${ec.dragon || 0} 枚`],
+    ['凤蛋收藏', `${ec.phoenix || 0} 枚`],
   ];
   stats.forEach(([label, val], i) => {
     const sx = 64 + i * 142;
     pc.fillStyle = '#FEF3C7'; pc.strokeStyle = '#E7B56B'; pc.lineWidth = 2.5;
-    rr(pc, sx, 466, 128, 96, 16); pc.fill(); pc.stroke();
-    pc.font = 'bold 14px sans-serif'; pc.fillStyle = '#78350F';
-    pc.fillText(label, sx + 64, 498);
-    pc.font = 'bold 24px sans-serif'; pc.fillStyle = '#B45309';
-    pc.fillText(val, sx + 64, 538);
+    rr(pc, sx, 404, 128, 86, 15); pc.fill(); pc.stroke();
+    pc.font = 'bold 13px sans-serif'; pc.fillStyle = '#78350F';
+    pc.fillText(label, sx + 64, 434);
+    pc.font = 'bold 22px sans-serif'; pc.fillStyle = '#B45309';
+    pc.fillText(val, sx + 64, 469);
   });
 
-  // Catchy quote
-  pc.font = 'bold 22px sans-serif'; pc.fillStyle = '#991B1B';
-  pc.fillText(isFunny ? '“刚被守卫一巴掌撞飞啦！”' : `“已横扫 ${save.maxLevel || 1} 个庭院！”`, PW / 2, 616);
-  pc.font = 'bold 18px sans-serif'; pc.fillStyle = '#78350F';
-  pc.fillText(`金蛋 ${ec.golden || 0} · 玉蛋 ${ec.jade || 0} · 龙蛋 ${ec.dragon || 0}`, PW / 2, 654);
+  // Catchy quote + all 4 egg counts
+  pc.font = 'bold 20px sans-serif'; pc.fillStyle = '#991B1B';
+  pc.fillText(isFunny ? '“刚被守卫一巴掌撞飞啦！”' : `“已横扫 ${save.maxLevel || 1} 个庭院！”`, PW / 2, 536);
+  pc.font = 'bold 15px sans-serif'; pc.fillStyle = '#78350F';
+  pc.fillText(`金${ec.golden || 0} · 玉${ec.jade || 0} · 龙${ec.dragon || 0} · 凤${ec.phoenix || 0}`, PW / 2, 568);
 
-  // Footer CTA bar (clean direct-share wording, no search prompt!)
+  // Footer CTA bar (clean direct-share wording)
   pc.fillStyle = '#4B2B18';
-  rr(pc, 64, 700, PW - 128, 86, 20); pc.fill();
-  pc.font = 'bold 21px sans-serif'; pc.fillStyle = '#FEF08A';
-  pc.fillText('小狐狸偷金蛋 · 你敢来挑战吗？', PW / 2, 738);
-  pc.font = '15px sans-serif'; pc.fillStyle = '#FFFBEB';
-  pc.fillText('长按保存图片 · 直接分享好友 / 朋友圈', PW / 2, 768);
-
-  return pCanvas;
+  rr(pc, 64, 602, PW - 128, 76, 18); pc.fill();
+  pc.font = 'bold 19px sans-serif'; pc.fillStyle = '#FEF08A';
+  pc.fillText('小狐狸偷金蛋 · 你敢来挑战吗？', PW / 2, 634);
+  pc.font = '14px sans-serif'; pc.fillStyle = '#FFFBEB';
+  pc.fillText('长按保存图片 · 直接分享好友 / 朋友圈', PW / 2, 660);
 }
 
-function sharePoster(mode) {
-  const pCanvas = buildPosterCanvas(mode);
-  if (!pCanvas) return;
+function drawMainPosterView() {
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#2B1B14';
+  ctx.fillRect(0, 0, vw, vh);
+  ctx.restore();
 
-  // Native WeChat Mini-Game: generate image file & preview (long-press send/save!)
+  drawPosterContent(ctx, WORLD_W, 728, posterMode);
+  drawBtn(BTNS.posterSave, '保存/预览海报', '#F59E0B', '#92400E', '#451A03');
+  drawBtn(BTNS.posterShare, '转发好友', '#0284C7', '#FEF08A', '#FFFBEB');
+  drawBtn(BTNS.posterClose, '返回', '#DC2626', '#7F1D1D', '#FFFBEB');
+  ctx.restore();
+}
+
+function exportMainCanvasPoster() {
+  // Capture directly from the MAIN canvas (100% supported on every WeChat iOS/Android phone!)
   if (typeof wx !== 'undefined' && wx.canvasToTempFilePath) {
+    const capX = Math.max(0, Math.floor((offsetX + 20 * scale) * dpr));
+    const capY = Math.max(0, Math.floor((offsetY + 24 * scale) * dpr));
+    const capW = Math.min(canvas.width - capX, Math.floor((WORLD_W - 40) * scale * dpr));
+    const capH = Math.min(canvas.height - capY, Math.floor(688 * scale * dpr));
     try {
+      if (wx.showLoading) wx.showLoading({ title: '生成中...' });
       wx.canvasToTempFilePath({
-        canvas: pCanvas,
+        x: capX,
+        y: capY,
+        width: capW,
+        height: capH,
+        destWidth: 540,
+        destHeight: 740,
         fileType: 'png',
+        canvas: canvas,
         success: (res) => {
+          if (wx.hideLoading) wx.hideLoading();
           if (wx.previewImage) {
             wx.previewImage({ urls: [res.tempFilePath] });
-          } else if (wx.shareAppMessage) {
-            wx.shareAppMessage({ title: getSharePayload().title, imageUrl: res.tempFilePath });
+          } else if (wx.showToast) {
+            wx.showToast({ title: '海报已生成', icon: 'success' });
           }
         },
         fail: () => {
-          if (wx.shareAppMessage) wx.shareAppMessage(getSharePayload());
+          if (wx.hideLoading) wx.hideLoading();
+          if (wx.showToast) wx.showToast({ title: '请直接截图或转发好友', icon: 'none' });
         },
       });
       return;
-    } catch (e) {}
-  }
-
-  // Web browser demo fallback: trigger PNG download!
-  if (typeof document !== 'undefined' && pCanvas.toDataURL) {
-    try {
-      const a = document.createElement('a');
-      a.href = pCanvas.toDataURL('image/png');
-      a.download = `steal-golden-egg-${mode || 'poster'}.png`;
-      a.click();
-      addText(WORLD_W / 2, 580, '海报已生成并下载！', '#34D399', 1.25);
     } catch (e) {
-      addText(WORLD_W / 2, 580, '微信内可一键生成海报！', '#FEF08A', 1.15);
+      if (wx.hideLoading) wx.hideLoading();
     }
   }
+  // Web browser demo fallback
+  try {
+    const tmp = document.createElement('canvas');
+    tmp.width = 540; tmp.height = 720;
+    drawPosterContent(tmp.getContext('2d'), 540, 720, posterMode);
+    const a = document.createElement('a');
+    a.href = tmp.toDataURL('image/png');
+    a.download = `steal-golden-egg-${posterMode}.png`;
+    a.click();
+  } catch (e) {}
 }
 
 if (typeof wx !== 'undefined') {
