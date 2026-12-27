@@ -310,6 +310,9 @@ let adKind = '';
 let adLeft = 0;
 let adTimer = null;
 let levelClearInfo = null; // { clearedLevel, bonus, doubled, unlockedMap, nextLevel }
+let fireworks = [];
+let confetti = [];
+let fwCooldown = 0;
 
 // Joystick
 let joyActive = false;
@@ -524,6 +527,8 @@ wx.onTouchStart((e) => {
       spawnBurst(WORLD_W / 2, WORLD_H / 2 - 40, '#FDE047', 26);
       addText(WORLD_W / 2, WORLD_H / 2 - 40, `第${save.level}关 · ${nd.name}`, '#10B981', 1.45);
       levelClearInfo = null;
+      fireworks = [];
+      confetti = [];
     }
     return;
   }
@@ -783,6 +788,51 @@ function update(dt) {
       playVoice('return', 0);
       spawnShockwave(px, py, '#38BDF8', 95, 0.45);
       addText(px, py - 46, '再来！', '#38BDF8', 1.3);
+    }
+    return;
+  }
+  if (phase === 'levelup') {
+    fwCooldown -= dt;
+    if (fwCooldown <= 0) {
+      fwCooldown = 0.58 + Math.random() * 0.25;
+      const fx = 65 + Math.random() * (WORLD_W - 130);
+      const fy = 78 + Math.random() * 185;
+      const palette = ['#FEF08A', '#FACC15', '#FB7185', '#34D399', '#38BDF8', '#C084FC'];
+      const col = palette[Math.floor(Math.random() * palette.length)];
+      const count = 20;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.2;
+        const spd = 65 + Math.random() * 115;
+        fireworks.push({ x: fx, y: fy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.95 + Math.random() * 0.35, maxLife: 1.3, size: 2.6 + Math.random() * 2.4, color: col });
+      }
+      // Subtle ring burst
+      fireworks.push({ x: fx, y: fy, vx: 0, vy: 0, life: 0.45, maxLife: 0.45, size: 22, color: col, ring: true });
+    }
+    if (confetti.length < 48) {
+      const palette = ['#FACC15', '#FB7185', '#34D399', '#38BDF8', '#FDE047', '#E879F9', '#FB923C'];
+      for (let i = 0; i < 3; i++) {
+        confetti.push({
+          x: Math.random() * WORLD_W, y: -14 - Math.random() * 40,
+          vx: (Math.random() - 0.5) * 55, vy: 95 + Math.random() * 90,
+          w: 6 + Math.random() * 5, h: 4 + Math.random() * 4,
+          rot: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 9,
+          color: palette[Math.floor(Math.random() * palette.length)],
+        });
+      }
+    }
+    for (let i = fireworks.length - 1; i >= 0; i--) {
+      const f = fireworks[i];
+      f.life -= dt;
+      if (f.ring) { f.size += dt * 110; }
+      else { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 120 * dt; f.vx *= 0.97; }
+      if (f.life <= 0) fireworks.splice(i, 1);
+    }
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const c = confetti[i];
+      c.x += (c.vx + Math.sin(time * 4 + c.rot) * 18) * dt;
+      c.y += c.vy * dt;
+      c.rot += c.spin * dt;
+      if (c.y > WORLD_H + 20) confetti.splice(i, 1);
     }
     return;
   }
@@ -1432,6 +1482,29 @@ function render() {
     }
     drawBtn(BTNS.lvlPoster, '生成海报', '#0284C7', '#FEF08A', '#FFFBEB');
     drawBtn(BTNS.lvlNext, '继续闯关', '#DC2626', '#7F1D1D', '#FFFBEB');
+
+    // Continuous celebratory fireworks & confetti shower!
+    fireworks.forEach((f) => {
+      const a = clamp(f.life / f.maxLife, 0, 1);
+      ctx.globalAlpha = a;
+      if (f.ring) {
+        ctx.strokeStyle = f.color; ctx.lineWidth = 3 * a;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = f.color;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    confetti.forEach((c) => {
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.rot);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+      ctx.restore();
+    });
+    ctx.globalAlpha = 1;
   }
 
   if (phase === 'hoard') {
