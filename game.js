@@ -120,19 +120,43 @@ function toWorld(sx, sy) {
   return { x: (sx - offsetX) / scale, y: (sy - offsetY) / scale };
 }
 
+// Daily Retention Constants (100% pure IAA, zero server!)
+const LOGIN_REWARDS = [50, 80, 120, 160, 220, 300, 500];
+const DAILY_QUEST_DEFS = [
+  { id: 'steal5', label: '偷取 5 枚蛋', target: 5, reward: 80 },
+  { id: 'heavy2', label: '偷取 2 枚重蛋（玉/龙/凤）', target: 2, reward: 120 },
+  { id: 'upg1', label: '升级 1 次属性', target: 1, reward: 90 },
+];
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function getOfflineRatePerMin() {
+  const ec = save.eggCounts || {};
+  const rate = (ec.golden || 0) * 0.5 + (ec.jade || 0) * 1.2 + (ec.dragon || 0) * 2.8 + (ec.phoenix || 0) * 5.0;
+  return rate > 0 ? Math.max(1, rate) : 0;
+}
+
 // Persistence
 function loadSave() {
   const defaults = {
     coins: 0, level: 1, levelEggs: 0, maxLevel: 1,
-    totalEggs: 0, eggCounts: { golden: 0, jade: 0, dragon: 0 },
+    totalEggs: 0, eggCounts: { golden: 0, jade: 0, dragon: 0, phoenix: 0 },
     speedLvl: 0, stealthLvl: 0, valueLvl: 0,
     soundOn: true, joystickMode: 'fixed',
+    loginDay: 0, lastLoginDate: '',
+    dailyDate: '', dailyProg: { steal5: 0, heavy2: 0, upg1: 0 }, dailyClaimed: {},
+    lastActiveAt: Date.now(),
   };
   try {
     const raw = wx.getStorageSync(SAVE_KEY);
     if (raw && typeof raw === 'object') {
       const merged = Object.assign(defaults, raw);
-      merged.eggCounts = Object.assign({ golden: 0, jade: 0, dragon: 0 }, raw.eggCounts || {});
+      merged.eggCounts = Object.assign({ golden: 0, jade: 0, dragon: 0, phoenix: 0 }, raw.eggCounts || {});
+      merged.dailyProg = Object.assign({ steal5: 0, heavy2: 0, upg1: 0 }, raw.dailyProg || {});
+      merged.dailyClaimed = Object.assign({}, raw.dailyClaimed || {});
       merged.maxLevel = Math.max(merged.maxLevel || 1, merged.level || 1);
       return merged;
     }
@@ -141,9 +165,37 @@ function loadSave() {
 }
 
 let save = loadSave();
+function syncDailyState() {
+  const tk = todayKey();
+  if (save.dailyDate !== tk) {
+    save.dailyDate = tk;
+    save.dailyProg = { steal5: 0, heavy2: 0, upg1: 0 };
+    save.dailyClaimed = {};
+  }
+}
+syncDailyState();
+
+function hasDailyBadge() {
+  syncDailyState();
+  if (save.lastLoginDate !== todayKey()) return true;
+  for (let i = 0; i < DAILY_QUEST_DEFS.length; i++) {
+    const q = DAILY_QUEST_DEFS[i];
+    if ((save.dailyProg[q.id] || 0) >= q.target && !save.dailyClaimed[q.id]) return true;
+  }
+  return false;
+}
+
 function persist() {
+  save.lastActiveAt = Date.now();
   try { wx.setStorageSync(SAVE_KEY, save); } catch (e) {}
 }
+
+// Check offline nest earnings earned since last session (capped at 6 hours)
+const _offlineElapsedMin = save.lastActiveAt ? Math.min(360, Math.max(0, (Date.now() - save.lastActiveAt) / 60000)) : 0;
+let pendingOfflineCoins = (_offlineElapsedMin >= 5 && getOfflineRatePerMin() > 0) ? Math.floor(_offlineElapsedMin * getOfflineRatePerMin()) : 0;
+let pendingOfflineMin = Math.floor(_offlineElapsedMin);
+if (pendingOfflineCoins < 5) pendingOfflineCoins = 0;
+let dailyQuestTargetId = '';
 
 // Assets
 function loadImg(src) {
@@ -324,6 +376,12 @@ let joyVec = { x: 0, y: 0 };
 const BTNS = {
   play: { x: 115, y: 500, w: 310, h: 66 },
   levelPill: { x: 136, y: 20, w: 256, h: 34 },
+  dailyBtn: { x: 14, y: 66, w: 72, h: 30 },
+  dailyLoginClaim: { x: 74, y: 346, w: 186, h: 46 },
+  dailyLoginDouble: { x: 274, y: 346, w: 192, h: 46 },
+  dailyClose: { x: 140, y: 656, w: 260, h: 46 },
+  offClaim: { x: 96, y: 474, w: 162, h: 52 },
+  offDouble: { x: 272, y: 474, w: 172, h: 52 },
   hoard: { x: 402, y: 20, w: 38, h: 34 },
   langSet: { x: 446, y: 20, w: 38, h: 34 },
   sound: { x: 490, y: 20, w: 38, h: 34 },
@@ -480,6 +538,39 @@ function applyAdReward(kind) {
       spawnShockwave(WORLD_W / 2, 340, '#FACC15', 160, 0.65);
       addText(WORLD_W / 2, 260, `+${levelClearInfo.bonus} 双倍奖励!`, '#FACC15', 1.45);
     }
+  } else if (kind === 'dailyLogin') {
+    phase = 'daily';
+    syncDailyState();
+    if (save.lastLoginDate !== todayKey()) {
+      const idx = save.loginDay % LOGIN_REWARDS.length;
+      const amt = LOGIN_REWARDS[idx] * 2;
+      save.coins += amt;
+      save.lastLoginDate = todayKey();
+      save.loginDay = (idx + 1) % LOGIN_REWARDS.length;
+      persist();
+      addText(WORLD_W / 2, 260, `双倍签到 +${amt}!`, '#FACC15', 1.4);
+    }
+  } else if (kind === 'dailyQuest') {
+    phase = 'daily';
+    syncDailyState();
+    const q = DAILY_QUEST_DEFS.find((d) => d.id === dailyQuestTargetId);
+    if (q && (save.dailyProg[q.id] || 0) >= q.target && !save.dailyClaimed[q.id]) {
+      save.dailyClaimed[q.id] = true;
+      save.coins += q.reward * 2;
+      persist();
+      addText(WORLD_W / 2, 260, `双倍任务 +${q.reward * 2}!`, '#FACC15', 1.35);
+    }
+    dailyQuestTargetId = '';
+  } else if (kind === 'offline') {
+    phase = 'playing';
+    if (pendingOfflineCoins > 0) {
+      const amt = pendingOfflineCoins * 2;
+      save.coins += amt;
+      pendingOfflineCoins = 0;
+      persist();
+      spawnShockwave(px, py, '#FACC15', 130, 0.55);
+      addText(px, py - 50, `双倍离线收益 +${amt}!`, '#FACC15', 1.35);
+    }
   } else if (kind === 'revive') {
     phase = 'playing';
     invulnLeft = 5.5;
@@ -507,7 +598,68 @@ wx.onTouchStart((e) => {
     return;
   }
   if (phase === 'title') {
-    if (hitBtn(pt.x, pt.y, BTNS.play)) { phase = 'playing'; loadLevel(); }
+    if (hitBtn(pt.x, pt.y, BTNS.play)) {
+      loadLevel();
+      if (pendingOfflineCoins > 0) phase = 'offline';
+      else phase = 'playing';
+    }
+    return;
+  }
+  if (phase === 'offline') {
+    if (hitBtn(pt.x, pt.y, BTNS.offClaim)) {
+      save.coins += pendingOfflineCoins;
+      addText(px, py - 46, `+${pendingOfflineCoins} 离线收益!`, '#FACC15', 1.3);
+      pendingOfflineCoins = 0;
+      persist();
+      phase = 'playing';
+      return;
+    }
+    if (hitBtn(pt.x, pt.y, BTNS.offDouble)) {
+      triggerRewardedAd('offline');
+      return;
+    }
+    return;
+  }
+  if (phase === 'daily') {
+    syncDailyState();
+    const canLogin = save.lastLoginDate !== todayKey();
+    if (canLogin && hitBtn(pt.x, pt.y, BTNS.dailyLoginClaim)) {
+      const idx = save.loginDay % LOGIN_REWARDS.length;
+      const amt = LOGIN_REWARDS[idx];
+      save.coins += amt;
+      save.lastLoginDate = todayKey();
+      save.loginDay = (idx + 1) % LOGIN_REWARDS.length;
+      persist();
+      addText(WORLD_W / 2, 260, `签到 +${amt}!`, '#FACC15', 1.35);
+      return;
+    }
+    if (canLogin && hitBtn(pt.x, pt.y, BTNS.dailyLoginDouble)) {
+      triggerRewardedAd('dailyLogin');
+      return;
+    }
+    for (let i = 0; i < DAILY_QUEST_DEFS.length; i++) {
+      const q = DAILY_QUEST_DEFS[i];
+      const qy = 442 + i * 66;
+      const prog = save.dailyProg[q.id] || 0;
+      const done = prog >= q.target && !save.dailyClaimed[q.id];
+      if (!done) continue;
+      if (hitBtn(pt.x, pt.y, { x: 296, y: qy + 10, w: 78, h: 36 })) {
+        save.dailyClaimed[q.id] = true;
+        save.coins += q.reward;
+        persist();
+        addText(WORLD_W / 2, 260, `任务 +${q.reward}!`, '#34D399', 1.3);
+        return;
+      }
+      if (hitBtn(pt.x, pt.y, { x: 382, y: qy + 10, w: 84, h: 36 })) {
+        dailyQuestTargetId = q.id;
+        triggerRewardedAd('dailyQuest');
+        return;
+      }
+    }
+    if (hitBtn(pt.x, pt.y, BTNS.dailyClose)) {
+      phase = 'playing';
+      return;
+    }
     return;
   }
   if (phase === 'levelup') {
@@ -577,6 +729,7 @@ wx.onTouchStart((e) => {
   }
   if (phase !== 'playing') return;
 
+  if (hitBtn(pt.x, pt.y, BTNS.dailyBtn)) { syncDailyState(); phase = 'daily'; return; }
   if (hitBtn(pt.x, pt.y, BTNS.hoard) || hitBtn(pt.x, pt.y, BTNS.levelPill)) { phase = 'hoard'; return; }
   if (hitBtn(pt.x, pt.y, BTNS.langSet)) { phase = 'settings'; return; }
   if (hitBtn(pt.x, pt.y, BTNS.sound)) {
@@ -590,7 +743,9 @@ wx.onTouchStart((e) => {
   if (hitBtn(pt.x, pt.y, BTNS.upgSpeed)) {
     const c = upgradeCost(50, save.speedLvl);
     if (save.coins >= c) {
-      save.coins -= c; save.speedLvl++; persist();
+      save.coins -= c; save.speedLvl++;
+      syncDailyState(); save.dailyProg.upg1 = (save.dailyProg.upg1 || 0) + 1;
+      persist();
       spawnBurst(px, py, '#38BDF8', 14);
       addText(px, py - 46, '移速 +18!', '#38BDF8', 1.2);
     }
@@ -599,7 +754,9 @@ wx.onTouchStart((e) => {
   if (hitBtn(pt.x, pt.y, BTNS.upgStealth)) {
     const c = upgradeCost(55, save.stealthLvl);
     if (save.coins >= c) {
-      save.coins -= c; save.stealthLvl++; persist();
+      save.coins -= c; save.stealthLvl++;
+      syncDailyState(); save.dailyProg.upg1 = (save.dailyProg.upg1 || 0) + 1;
+      persist();
       spawnShockwave(px, py, '#60A5FA', 95, 0.5);
       spawnBurst(px, py, '#93C5FD', 16);
       const pct = Math.min(45, Math.round(save.stealthLvl * 7.5));
@@ -610,7 +767,9 @@ wx.onTouchStart((e) => {
   if (hitBtn(pt.x, pt.y, BTNS.upgValue)) {
     const c = upgradeCost(70, save.valueLvl);
     if (save.coins >= c) {
-      save.coins -= c; save.valueLvl++; persist();
+      save.coins -= c; save.valueLvl++;
+      syncDailyState(); save.dailyProg.upg1 = (save.dailyProg.upg1 || 0) + 1;
+      persist();
       spawnBurst(px, py, '#FACC15', 14);
       addText(px, py - 46, `蛋价 +35%!`, '#FACC15', 1.2);
     }
@@ -890,6 +1049,9 @@ function update(dt) {
     save.coins += gained;
     save.levelEggs += 1;
     save.totalEggs = (save.totalEggs || 0) + 1;
+    syncDailyState();
+    save.dailyProg.steal5 = (save.dailyProg.steal5 || 0) + 1;
+    if (tier !== 'golden') save.dailyProg.heavy2 = (save.dailyProg.heavy2 || 0) + 1;
     if (!save.eggCounts) save.eggCounts = { golden: 0, jade: 0, dragon: 0, phoenix: 0 };
     const wasNewEgg = !save.eggCounts[tier];
     save.eggCounts[tier] = (save.eggCounts[tier] || 0) + 1;
@@ -1334,6 +1496,19 @@ function render() {
   drawGameIcon('gear', BTNS.langSet.x + 19, BTNS.langSet.y + 17, 9.5);
   drawGameIcon(save.soundOn ? 'sound' : 'mute', BTNS.sound.x + 19, BTNS.sound.y + 17, 9.5);
 
+  // Compact Daily Retention button (7-day login + daily quests + red dot!)
+  if (phase === 'playing') {
+    ctx.fillStyle = 'rgba(75,43,24,0.92)'; ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2;
+    rr(ctx, BTNS.dailyBtn.x, BTNS.dailyBtn.y, BTNS.dailyBtn.w, BTNS.dailyBtn.h, 15); ctx.fill(); ctx.stroke();
+    ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#FEF08A'; ctx.textAlign = 'center';
+    ctx.fillText('每日福利', BTNS.dailyBtn.x + BTNS.dailyBtn.w / 2, BTNS.dailyBtn.y + 20);
+    if (hasDailyBadge()) {
+      const rp = 5 + Math.sin(time * 8) * 1.2;
+      ctx.fillStyle = '#EF4444'; ctx.strokeStyle = '#FFF'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(BTNS.dailyBtn.x + BTNS.dailyBtn.w - 4, BTNS.dailyBtn.y + 4, rp, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }
+
   // Joystick (playing)
   if (phase === 'playing') {
     const fixed = FIXED_JOY;
@@ -1505,6 +1680,97 @@ function render() {
       ctx.restore();
     });
     ctx.globalAlpha = 1;
+  }
+
+  if (phase === 'offline') {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(43,27,20,0.68)'; ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
+    ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#D97706'; ctx.lineWidth = 4;
+    rr(ctx, 64, 300, 412, 260, 26); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 26px sans-serif'; ctx.fillStyle = '#991B1B';
+    ctx.fillText('离线金蛋窝收益', WORLD_W / 2, 348);
+    ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#78350F';
+    ctx.fillText(`离开 ${pendingOfflineMin} 分钟 · 宝库蛋产金`, WORLD_W / 2, 382);
+    ctx.fillStyle = '#FEF3C7'; ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2;
+    rr(ctx, 130, 400, 280, 52, 16); ctx.fill(); ctx.stroke();
+    drawGameIcon('coin', 202, 426, 12);
+    ctx.font = 'bold 26px sans-serif'; ctx.fillStyle = '#B45309';
+    ctx.fillText(`+${pendingOfflineCoins}`, WORLD_W / 2 + 16, 435);
+    drawBtn(BTNS.offClaim, '直接领取', '#FDE68A', '#784824', '#451A03');
+    drawBtn(BTNS.offDouble, '📺 双倍领取', '#F59E0B', '#92400E', '#451A03');
+  }
+
+  if (phase === 'daily') {
+    syncDailyState();
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(43,27,20,0.68)'; ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
+    ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#D97706'; ctx.lineWidth = 4;
+    rr(ctx, 44, 166, 452, 558, 28); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = '#991B1B';
+    ctx.fillText('每日福利 · 签到与任务', WORLD_W / 2, 206);
+    const rate = getOfflineRatePerMin();
+    ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#047857';
+    ctx.fillText(rate > 0 ? `金蛋窝离线产金：${rate.toFixed(1)} 金币/分钟（最多存6小时）` : '偷到蛋后开启「离线金蛋窝」自动产金', WORLD_W / 2, 228);
+
+    // 7-Day Login Streak Cards
+    const canLogin = save.lastLoginDate !== todayKey();
+    const activeIdx = save.loginDay % LOGIN_REWARDS.length;
+    ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#78350F';
+    ctx.fillText('七日签到', WORLD_W / 2, 254);
+    LOGIN_REWARDS.forEach((amt, idx) => {
+      const col = idx < 4 ? idx : idx - 4;
+      const row = idx < 4 ? 0 : 1;
+      const bx = row === 0 ? 64 + col * 105 : 116 + col * 105;
+      const by = 264 + row * 38;
+      const claimed = idx < activeIdx || (!canLogin && idx === activeIdx - 1);
+      const isToday = canLogin && idx === activeIdx;
+      ctx.fillStyle = isToday ? '#FEF08A' : (claimed ? '#DCFCE7' : '#F3F4F6');
+      ctx.strokeStyle = isToday ? '#DC2626' : (claimed ? '#16A34A' : '#D1D5DB');
+      ctx.lineWidth = isToday ? 2.4 : 1.5;
+      rr(ctx, bx, by, 98, 32, 9); ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = isToday ? '#991B1B' : (claimed ? '#166534' : '#6B7280');
+      ctx.fillText(`D${idx + 1} +${amt}${claimed ? '✓' : ''}`, bx + 49, by + 20);
+    });
+    if (canLogin) {
+      drawBtn(BTNS.dailyLoginClaim, `签到领取 +${LOGIN_REWARDS[activeIdx]}`, '#FDE68A', '#784824', '#451A03');
+      drawBtn(BTNS.dailyLoginDouble, `📺 双倍 +${LOGIN_REWARDS[activeIdx] * 2}`, '#F59E0B', '#92400E', '#451A03');
+    } else {
+      drawBtn({ x: 110, y: 346, w: 320, h: 44 }, '今日已签到 ✓ 明天继续领大奖', '#DCFCE7', '#16A34A', '#166534');
+    }
+
+    // 3 Daily Quests
+    ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#78350F';
+    ctx.fillText('每日任务', WORLD_W / 2, 424);
+    DAILY_QUEST_DEFS.forEach((q, i) => {
+      const qy = 442 + i * 66;
+      const prog = Math.min(q.target, save.dailyProg[q.id] || 0);
+      const claimed = !!save.dailyClaimed[q.id];
+      const done = prog >= q.target && !claimed;
+      ctx.fillStyle = '#FEF3C7'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 2;
+      rr(ctx, 64, qy, 412, 56, 12); ctx.fill(); ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#78350F';
+      ctx.fillText(q.label, 80, qy + 23);
+      ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#B45309';
+      ctx.fillText(`进度 ${prog}/${q.target} · 奖励 +${q.reward} 金币`, 80, qy + 43);
+      if (claimed) {
+        drawBtn({ x: 356, y: qy + 10, w: 108, h: 36 }, '已领取 ✓', '#DCFCE7', '#16A34A', '#166534');
+      } else if (done) {
+        drawBtn({ x: 296, y: qy + 10, w: 78, h: 36 }, '领取', '#FDE68A', '#784824', '#451A03');
+        drawBtn({ x: 382, y: qy + 10, w: 84, h: 36 }, '📺 ×2', '#F59E0B', '#92400E', '#451A03');
+      } else {
+        drawBtn({ x: 356, y: qy + 10, w: 108, h: 36 }, '进行中', '#E5E7EB', '#9CA3AF', '#6B7280');
+      }
+      ctx.textAlign = 'center';
+    });
+
+    drawBtn(BTNS.dailyClose, '关闭', '#DC2626', '#7F1D1D', '#FFFBEB');
   }
 
   if (phase === 'hoard') {
