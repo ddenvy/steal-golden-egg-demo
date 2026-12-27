@@ -358,6 +358,27 @@ let foxRot = 0;
 let foxSpin = 0;
 let foxBounces = 0;
 let levelHearts = 3;
+const LEVEL_GOALS = [
+  { golden: 3, jade: 2 },                  // Zone 1 (Lv.1-3): 3 yellow + 2 green
+  { golden: 2, jade: 2, dragon: 1 },       // Zone 2 (Lv.4-6): 2 yellow + 2 green + 1 red
+  { jade: 2, dragon: 2, phoenix: 1 },      // Zone 3 (Lv.7-10): 2 green + 2 red + 1 purple
+];
+
+function getLevelGoal(level) {
+  const zIdx = Math.min(LEVEL_GOALS.length - 1, Math.floor((Math.max(1, level) - 1) / 3));
+  return LEVEL_GOALS[zIdx];
+}
+
+function isLevelGoalMet(level, prog) {
+  const goal = getLevelGoal(level);
+  const keys = Object.keys(goal);
+  for (let i = 0; i < keys.length; i++) {
+    if ((prog[keys[i]] || 0) < goal[keys[i]]) return false;
+  }
+  return true;
+}
+
+let levelEggProg = { golden: 0, jade: 0, dragon: 0, phoenix: 0 };
 let foxInWater = false;
 let hitstopTimer = 0;
 let adKind = '';
@@ -459,6 +480,7 @@ function loadLevel() {
   carrying = null;
   reviveUsed = false;
   levelHearts = 3;
+  levelEggProg = { golden: 0, jade: 0, dragon: 0, phoenix: 0 };
   foxInWater = false;
   foxVx = 0; foxVy = 0; foxZ = 0; foxVz = 0; foxRot = 0; foxSpin = 0; foxBounces = 0; hitstopTimer = 0;
   particles = [];
@@ -1160,7 +1182,8 @@ function update(dt) {
     const isReplay = save.level < (save.maxLevel || 1);
     const gained = Math.max(1, Math.round(carrying.value * valMult * (isReplay ? 0.5 : 1)));
     save.coins += gained;
-    save.levelEggs += 1;
+    levelEggProg[tier] = (levelEggProg[tier] || 0) + 1;
+    save.levelEggs = Object.values(levelEggProg).reduce((a, b) => a + b, 0);
     save.totalEggs = (save.totalEggs || 0) + 1;
     syncDailyState();
     save.dailyProg.steal5 = (save.dailyProg.steal5 || 0) + 1;
@@ -1182,7 +1205,7 @@ function update(dt) {
     spawnShockwave(px, py, '#FACC15', 130, 0.55);
     spawnBurst(px, py, '#FBBF24', 24);
     addText(px, py - 42, isReplay ? `+${gained} (½)` : `+${gained} 🪙`, '#FACC15', 1.4);
-    if (save.levelEggs >= EGGS_PER_LEVEL) {
+    if (isLevelGoalMet(save.level, levelEggProg)) {
       const clearedLevel = save.level;
       const prevTheme = getThemeIndex(clearedLevel);
       const nextLevel = Math.min(10, clearedLevel + 1);
@@ -1191,6 +1214,7 @@ function update(dt) {
       const bonus = Math.max(1, Math.round((40 + clearedLevel * 20) * (wasReplay ? 0.5 : 1)));
       save.coins += bonus;
       save.levelEggs = 0;
+      levelEggProg = { golden: 0, jade: 0, dragon: 0, phoenix: 0 };
       save.level = nextLevel;
       save.maxLevel = Math.max(save.maxLevel || 1, nextLevel);
       persist();
@@ -1308,8 +1332,9 @@ function update(dt) {
       levelHearts = Math.max(0, levelHearts - 1);
       if (levelHearts <= 0) {
         save.levelEggs = 0;
+        levelEggProg = { golden: 0, jade: 0, dragon: 0, phoenix: 0 };
         levelHearts = 3;
-  foxInWater = false;
+        foxInWater = false;
         addText(WORLD_W / 2, brawlY - 88, '体力耗尽！本关重置 0/5', '#F87171', 1.28);
       }
       persist();
@@ -1670,7 +1695,7 @@ function render() {
 
   const isReplayHud = save.level < (save.maxLevel || 1);
   ctx.font = 'bold 13px sans-serif';
-  ctx.fillText(`第${save.level}关·${ldef.name} ${save.levelEggs}/${EGGS_PER_LEVEL}${isReplayHud ? '(½)' : ''} ▾`, 264, 42);
+  ctx.fillText(`第${save.level}关 · ${ldef.name}${isReplayHud ? '(½)' : ''} ▾`, 264, 42);
 
   drawGameIcon('egg', BTNS.hoard.x + 19, BTNS.hoard.y + 17, 9.5);
   drawGameIcon('gear', BTNS.langSet.x + 19, BTNS.langSet.y + 17, 9.5);
@@ -1687,13 +1712,28 @@ function render() {
       ctx.fillStyle = '#EF4444'; ctx.strokeStyle = '#FFF'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(BTNS.dailyBtn.x + BTNS.dailyBtn.w - 4, BTNS.dailyBtn.y + 4, rp, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
-    // Hearts right below the level pill (clear death-penalty tension!)
+    // Hearts + crisp per-tier egg goal pill right below the level pill!
     const hStr = '♥'.repeat(levelHearts) + '♡'.repeat(Math.max(0, 3 - levelHearts));
-    ctx.font = 'bold 16px sans-serif';
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(43,27,20,0.85)';
-    ctx.strokeText(hStr, WORLD_W / 2, 76);
+    const goal = getLevelGoal(save.level);
+    const goalKeys = Object.keys(goal);
+    const pillW = 62 + goalKeys.length * 56;
+    const pillX = WORLD_W / 2 - pillW / 2;
+    ctx.fillStyle = 'rgba(43,27,20,0.82)'; ctx.strokeStyle = 'rgba(231,181,107,0.85)'; ctx.lineWidth = 1.6;
+    rr(ctx, pillX, 60, pillW, 24, 12); ctx.fill(); ctx.stroke();
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
     ctx.fillStyle = levelHearts === 1 ? '#EF4444' : '#FB7185';
-    ctx.fillText(hStr, WORLD_W / 2, 76);
+    ctx.fillText(hStr, pillX + 10, 76);
+    goalKeys.forEach((k, idx) => {
+      const gx = pillX + 64 + idx * 56;
+      const done = (levelEggProg[k] || 0) >= goal[k];
+      const dotCol = k === 'golden' ? '#FACC15' : k === 'jade' ? '#34D399' : k === 'dragon' ? '#F87171' : '#C084FC';
+      ctx.fillStyle = dotCol; ctx.strokeStyle = '#3B1F0F'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(gx, 72, 5.2, 6.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillStyle = done ? '#4ADE80' : '#FFFBEB';
+      ctx.fillText(`${Math.min(levelEggProg[k] || 0, goal[k])}/${goal[k]}${done ? '✓' : ''}`, gx + 9, 76);
+    });
+    ctx.textAlign = 'center';
   }
 
   // Joystick (playing)
