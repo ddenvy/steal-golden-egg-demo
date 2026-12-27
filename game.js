@@ -1,4 +1,4 @@
-// 小狐狸偷金蛋 — WeChat Mini-Game (Pure IAA, zero server, zero DOM)
+// 萌宠夺金蛋 — WeChat Mini-Game (Pure IAA, zero server, zero DOM)
 const SAVE_KEY = 'steal_golden_egg_wx_v1';
 const REWARDED_AD_UNIT_ID = ''; // Paste real WeChat Traffic Master adUnitId later
 
@@ -1794,9 +1794,9 @@ function render() {
     ctx.textAlign = 'center';
     ctx.font = 'bold 52px sans-serif';
     ctx.lineWidth = 10; ctx.strokeStyle = '#451A03';
-    ctx.strokeText('小狐狸偷金蛋', 0, 0);
+    ctx.strokeText('萌宠夺金蛋', 0, 0);
     ctx.fillStyle = '#FEF08A';
-    ctx.fillText('小狐狸偷金蛋', 0, 0);
+    ctx.fillText('萌宠夺金蛋', 0, 0);
     ctx.font = 'bold 17px sans-serif';
     ctx.lineWidth = 5; ctx.strokeStyle = '#451A03';
     ctx.strokeText('潜行抢蛋 · 躲开守卫 · 升级逃跑', 0, 34);
@@ -2413,7 +2413,7 @@ function getSharePayload() {
   const dragons = (save.eggCounts && save.eggCounts.dragon) || 0;
   const dragonPart = dragons > 0 ? `，还抢到 ${dragons} 枚龙蛋` : '';
   return {
-    title: `我在《小狐狸偷金蛋》闯到第${maxLv}关，已偷 ${eggsCount} 枚蛋${dragonPart}！敢来挑战吗？`,
+    title: `我在《萌宠夺金蛋》闯到第${maxLv}关，已偷 ${eggsCount} 枚蛋${dragonPart}！敢来挑战吗？`,
     imageUrl: 'assets/splash_bg.jpg',
   };
 }
@@ -2452,8 +2452,8 @@ function drawPosterContent(pc, PW, PH, mode) {
   pc.textAlign = 'center';
   pc.font = 'bold 38px sans-serif';
   pc.lineWidth = 6; pc.strokeStyle = '#451A03';
-  pc.strokeText('小狐狸偷金蛋', PW / 2, 114);
-  pc.fillStyle = '#FEF08A'; pc.fillText('小狐狸偷金蛋', PW / 2, 114);
+  pc.strokeText('萌宠夺金蛋', PW / 2, 114);
+  pc.fillStyle = '#FEF08A'; pc.fillText('萌宠夺金蛋', PW / 2, 114);
 
   pc.fillStyle = isFunny ? '#DC2626' : '#0284C7';
   rr(pc, PW / 2 - 90, 130, 180, 32, 16); pc.fill();
@@ -2505,7 +2505,7 @@ function drawPosterContent(pc, PW, PH, mode) {
   pc.fillStyle = '#4B2B18';
   rr(pc, 64, 602, PW - 128, 76, 18); pc.fill();
   pc.font = 'bold 19px sans-serif'; pc.fillStyle = '#FEF08A';
-  pc.fillText('小狐狸偷金蛋 · 你敢来挑战吗？', PW / 2, 634);
+  pc.fillText('萌宠夺金蛋 · 你敢来挑战吗？', PW / 2, 634);
   pc.font = '14px sans-serif'; pc.fillStyle = '#FFFBEB';
   pc.fillText('长按保存图片 · 直接分享好友 / 朋友圈', PW / 2, 660);
 }
