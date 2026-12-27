@@ -1129,18 +1129,19 @@ function update(dt) {
         spawnShockwave(egg.x, egg.y, EGG_META[egg.tier].color1, 95, 0.45);
         spawnBurst(egg.x, egg.y, EGG_META[egg.tier].color1, 18);
         addText(px, py - 58, '得手啦！快跑！', '#FEF08A', 1.2);
-        // Fair stealth noise radius (scales with egg weight & player's Stealth level!)
-        const noiseBase = egg.tier === 'golden' ? 135 : egg.tier === 'jade' ? 195 : 255;
+        // Sweet-spot stealth alert: golden = quiet, jade = wakes main guard, dragon/phoenix = big alarm!
+        const noiseBase = egg.tier === 'golden' ? 170 : egg.tier === 'jade' ? 285 : 340;
         const vFac = Math.max(0.55, 1 - save.stealthLvl * 0.075);
         const alertRadius = noiseBase * vFac;
         let alertedAny = false;
         guards.forEach((g) => {
-          if (dist(g.x, g.y, px, py) <= alertRadius) {
+          const isMainTrigger = egg.tier !== 'golden' && g.id === 0;
+          if (isMainTrigger || dist(g.x, g.y, px, py) <= alertRadius) {
             g.state = 'chase';
-            g.stateTimer = 3.2;
+            g.stateTimer = 3.6;
             alertedAny = true;
             addText(g.x, g.y - 42, '!', '#DC2626', 1.45);
-          } else if (g.state === 'sleep' && dist(g.x, g.y, px, py) <= alertRadius * 1.35) {
+          } else if (g.state === 'sleep' && dist(g.x, g.y, px, py) <= alertRadius * 1.25) {
             g.state = 'suspicious';
             g.stateTimer = 1.6;
             addText(g.x, g.y - 42, '?', '#F59E0B', 1.3);
