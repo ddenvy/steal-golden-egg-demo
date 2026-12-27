@@ -1225,7 +1225,7 @@ function update(dt) {
     let diff = angP - g.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    const waterStealth = foxInWater ? 0.45 : 1.0;
+    const waterStealth = foxInWater ? 0.88 : 1.0;
     const sees = !inSafe && d < g.visionRange * vFactor * waterStealth * (carrying ? 1.18 : 1) && Math.abs(diff) < g.visionAngle * 0.5;
 
     if (sees) {
