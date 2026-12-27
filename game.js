@@ -367,10 +367,35 @@ let confetti = [];
 let fwCooldown = 0;
 
 // Joystick
+function getWalkBounds(level, y) {
+  // Visual-matched walkable horizontal [minX, maxX] per level & Y band
+  // Lower open terrace (safe zone area) is wider on every map
+  if (y >= 668) {
+    if (level === 2) return { minX: 74, maxX: 466 };
+    if (level === 5 || level === 10) return { minX: 78, maxX: 462 };
+    return { minX: 66, maxX: 474 };
+  }
+  switch (level) {
+    case 1: return y < 325 ? { minX: 98, maxX: 442 } : { minX: 112, maxX: 428 };
+    case 2: return y < 310 ? { minX: 132, maxX: 408 } : { minX: 158, maxX: 382 }; // strictly between fence & koi ponds!
+    case 3: return y < 310 ? { minX: 116, maxX: 424 } : { minX: 128, maxX: 412 };
+    case 4: return y < 320 ? { minX: 108, maxX: 432 } : { minX: 122, maxX: 418 };
+    case 5: return y < 305 ? { minX: 122, maxX: 418 } : { minX: 170, maxX: 370 }; // strictly inside lotus pond bridge railings!
+    case 6: return { minX: 128, maxX: 412 };
+    case 7: return y < 315 ? { minX: 116, maxX: 424 } : { minX: 132, maxX: 408 };
+    case 8: return y < 315 ? { minX: 112, maxX: 428 } : { minX: 126, maxX: 414 };
+    case 9: return y < 315 ? { minX: 118, maxX: 422 } : { minX: 132, maxX: 408 };
+    case 10: return y < 310 ? { minX: 120, maxX: 420 } : { minX: 162, maxX: 378 }; // strictly inside dragon marble bridge!
+    default: return { minX: 112, maxX: 428 };
+  }
+}
+
 let joyActive = false;
 let joyId = null;
 let joyOrigin = { x: FIXED_JOY.x, y: FIXED_JOY.y };
 let joyVec = { x: 0, y: 0 };
+let joyUseFixedPad = false;
+let touchTargetPt = null; // when tapping outside fixed pad, steer straight toward tapped finger!
 
 // Button hitboxes (world coordinates)
 const BTNS = {
@@ -778,11 +803,17 @@ wx.onTouchStart((e) => {
 
   joyActive = true;
   joyId = touch.identifier;
-  if (save.joystickMode === 'fixed') {
+  const nearFixed = save.joystickMode === 'fixed' && dist(pt.x, pt.y, FIXED_JOY.x, FIXED_JOY.y) <= 95;
+  joyUseFixedPad = nearFixed;
+  if (nearFixed) {
+    touchTargetPt = null;
     joyOrigin = { x: FIXED_JOY.x, y: FIXED_JOY.y };
     updateJoy(pt.x, pt.y, false);
   } else {
+    // Anywhere else on screen: run straight toward the tapped finger first,
+    // and switch cleanly to directional joystick steering the moment the player drags!
     joyOrigin = { x: pt.x, y: pt.y };
+    touchTargetPt = { x: pt.x, y: pt.y };
     joyVec = { x: 0, y: 0 };
   }
 });
@@ -793,7 +824,18 @@ wx.onTouchMove((e) => {
     const t = e.touches[i];
     if (t.identifier === joyId) {
       const pt = toWorld(t.clientX, t.clientY);
-      updateJoy(pt.x, pt.y, save.joystickMode === 'floating');
+      if (joyUseFixedPad) {
+        updateJoy(pt.x, pt.y, false);
+      } else {
+        const dragD = dist(pt.x, pt.y, joyOrigin.x, joyOrigin.y);
+        if (dragD > 12) {
+          touchTargetPt = null;
+          updateJoy(pt.x, pt.y, true);
+        } else if (touchTargetPt) {
+          touchTargetPt.x = pt.x;
+          touchTargetPt.y = pt.y;
+        }
+      }
       break;
     }
   }
@@ -802,6 +844,8 @@ wx.onTouchMove((e) => {
 wx.onTouchEnd(() => {
   joyActive = false;
   joyId = null;
+  joyUseFixedPad = false;
+  touchTargetPt = null;
   joyVec = { x: 0, y: 0 };
 });
 
@@ -997,16 +1041,28 @@ function update(dt) {
   }
   if (phase !== 'playing') return;
 
-  // Move player
+  // Move player (supports both joystick drag AND tap-to-run-toward-finger!)
   const ldef = getLevelDef(save.level);
   const pSpeed = (215 + save.speedLvl * 18) * (carrying ? Math.min(1, carrying.weight + save.speedLvl * 0.015) : 1) * (speedBoostLeft > 0 ? 1.55 : 1);
-  const mag = Math.hypot(joyVec.x, joyVec.y);
+  let moveX = joyVec.x;
+  let moveY = joyVec.y;
+  if (joyActive && touchTargetPt && Math.hypot(moveX, moveY) <= 0.02) {
+    const tx = touchTargetPt.x - px;
+    const ty = touchTargetPt.y - py;
+    const td = Math.hypot(tx, ty);
+    if (td > 8) {
+      moveX = tx / td;
+      moveY = ty / td;
+    }
+  }
+  const mag = Math.hypot(moveX, moveY);
   if (mag > 0.02) {
-    const dx = joyVec.x * pSpeed * dt;
-    const dy = joyVec.y * pSpeed * dt;
-    px = clamp(px + dx, WALL_PAD + 56, WORLD_W - WALL_PAD - 56);
+    const dx = moveX * pSpeed * dt;
+    const dy = moveY * pSpeed * dt;
     py = clamp(py + dy, 175, WORLD_H - 135);
-    if (Math.abs(joyVec.x) > 0.02) pFacing = joyVec.x > 0 ? 1 : -1;
+    const wb = getWalkBounds(save.level, py);
+    px = clamp(px + dx, wb.minX, wb.maxX);
+    if (Math.abs(moveX) > 0.02) pFacing = moveX > 0 ? 1 : -1;
     walkAnim += dt * 14;
     stepDist += Math.hypot(dx, dy);
     if (stepDist >= 26) {
@@ -1147,8 +1203,9 @@ function update(dt) {
       }
     }
 
-    g.x = clamp(g.x, WALL_PAD + 56, WORLD_W - WALL_PAD - 56);
     g.y = clamp(g.y, 190, SAFE_ZONE_Y - g.radius - 10);
+    const gb = getWalkBounds(save.level, g.y);
+    g.x = clamp(g.x, gb.minX, gb.maxX);
 
     if (!inSafe && invulnLeft <= 0 && g.state !== 'sleep' && dist(g.x, g.y, px, py) < g.radius + 13) {
       phase = 'brawl';
