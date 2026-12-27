@@ -15,9 +15,9 @@ const SPRITE_FACES_LEFT = { dachshund: true };
 
 const EGG_META = {
   golden: { baseValue: 10, weight: 1.0, grabTime: 0.36, color1: '#FFE066', color2: '#D97706', glow: 'rgba(255,212,59,0.52)', label: '金蛋', tag: '轻 +10', desc: '温润流光', minLevel: 1 },
-  jade: { baseValue: 28, weight: 0.7, grabTime: 0.72, color1: '#6EE7B7', color2: '#059669', glow: 'rgba(52,211,153,0.55)', label: '玉蛋', tag: '重 +28', desc: '宫廷翠玉', minLevel: 1 },
-  dragon: { baseValue: 65, weight: 0.58, grabTime: 0.98, color1: '#FCA5A5', color2: '#B91C1C', glow: 'rgba(248,113,113,0.62)', label: '龙蛋', tag: '极重 +65', desc: '赤焰龙鳞', minLevel: 4 },
-  phoenix: { baseValue: 120, weight: 0.5, grabTime: 1.18, color1: '#E9D5FF', color2: '#9333EA', glow: 'rgba(216,180,254,0.68)', label: '凤蛋', tag: '神重 +120', desc: '至尊凤纹', minLevel: 7 },
+  jade: { baseValue: 28, weight: 0.84, grabTime: 0.62, color1: '#6EE7B7', color2: '#059669', glow: 'rgba(52,211,153,0.55)', label: '玉蛋', tag: '重 +28', desc: '宫廷翠玉', minLevel: 1 },
+  dragon: { baseValue: 65, weight: 0.74, grabTime: 0.82, color1: '#FCA5A5', color2: '#B91C1C', glow: 'rgba(248,113,113,0.62)', label: '龙蛋', tag: '极重 +65', desc: '赤焰龙鳞', minLevel: 4 },
+  phoenix: { baseValue: 120, weight: 0.68, grabTime: 0.98, color1: '#E9D5FF', color2: '#9333EA', glow: 'rgba(216,180,254,0.68)', label: '凤蛋', tag: '神重 +120', desc: '至尊凤纹', minLevel: 7 },
 };
 
 const LEVEL_ROSTER = [
@@ -1215,7 +1215,7 @@ function update(dt) {
 
   // Guards AI (with gentle adaptive scaling on Lv.2+)
   const inSafe = isInSafeZone(px, py);
-  const gScale = save.level <= 1 ? 1 : 1 + Math.min(0.85, save.speedLvl * 0.065);
+  const gScale = save.level <= 1 ? 1 : 1 + Math.min(0.35, save.speedLvl * 0.035);
   const vFactor = Math.max(0.55, 1 - save.stealthLvl * 0.075);
 
   for (let i = 0; i < guards.length; i++) {
@@ -1255,10 +1255,9 @@ function update(dt) {
     } else if (g.state === 'chase') {
       if (inSafe) g.state = 'patrol';
       else {
-        const eggBoost = carrying && carrying.tier === 'dragon' ? 1.12 : carrying && carrying.tier === 'jade' ? 1.05 : 1;
         g.angle = angP;
-        g.x += Math.cos(angP) * g.chaseSpeed * gScale * eggBoost * 1.06 * dt;
-        g.y += Math.sin(angP) * g.chaseSpeed * gScale * eggBoost * 1.06 * dt;
+        g.x += Math.cos(angP) * g.chaseSpeed * gScale * dt;
+        g.y += Math.sin(angP) * g.chaseSpeed * gScale * dt;
       }
     } else {
       const wp = g.waypoints[g.wpIndex];
