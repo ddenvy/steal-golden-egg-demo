@@ -358,6 +358,7 @@ let foxRot = 0;
 let foxSpin = 0;
 let foxBounces = 0;
 let levelHearts = 3;
+let foxInWater = false;
 let hitstopTimer = 0;
 let adKind = '';
 let adLeft = 0;
@@ -370,14 +371,22 @@ let confetti = [];
 let fwCooldown = 0;
 
 // Joystick
-function getWalkBounds(level, y) {
+function isInWater(level, x, y) {
+  if (level === 2 && y >= 410 && y <= 625) return x < 142 || x > 398;
+  if (level === 5 && y >= 315 && y <= 645) return x < 164 || x > 376;
+  return false;
+}
+
+function getWalkBounds(level, y, allowWater) {
   // Visual-matched walkable horizontal [minX, maxX] per level & Y band
-  // Lower open terrace (safe zone area) is wider on every map
   if (y >= 668) {
     if (level === 2) return { minX: 74, maxX: 466 };
     if (level === 5 || level === 10) return { minX: 78, maxX: 462 };
     return { minX: 66, maxX: 474 };
   }
+  // Allow the fox to dive right into the koi ponds (Lv.2) & lotus pond (Lv.5)!
+  if (allowWater && level === 2 && y >= 410 && y <= 625) return { minX: 60, maxX: 480 };
+  if (allowWater && level === 5 && y >= 315 && y <= 645) return { minX: 54, maxX: 486 };
   switch (level) {
     case 1: return y < 325 ? { minX: 98, maxX: 442 } : { minX: 112, maxX: 428 };
     case 2: return y < 310 ? { minX: 132, maxX: 408 } : { minX: 158, maxX: 382 }; // strictly between fence & koi ponds!
@@ -450,6 +459,7 @@ function loadLevel() {
   carrying = null;
   reviveUsed = false;
   levelHearts = 3;
+  foxInWater = false;
   foxVx = 0; foxVy = 0; foxZ = 0; foxVz = 0; foxRot = 0; foxSpin = 0; foxBounces = 0; hitstopTimer = 0;
   particles = [];
   footsteps = [];
@@ -1008,6 +1018,7 @@ function update(dt) {
       phase = 'playing';
       foxVx = 0; foxVy = 0; foxZ = 0; foxVz = 0; foxRot = 0; foxSpin = 0; foxBounces = 0;
       invulnLeft = 1.6;
+      foxInWater = false;
       px = WORLD_W / 2;
       py = SAFE_ZONE_Y + 48;
       guards.forEach((g) => {
@@ -1086,8 +1097,15 @@ function update(dt) {
     const dx = moveX * pSpeed * dt;
     const dy = moveY * pSpeed * dt;
     py = clamp(py + dy, 175, WORLD_H - 135);
-    const wb = getWalkBounds(save.level, py);
+    const wb = getWalkBounds(save.level, py, true);
     px = clamp(px + dx, wb.minX, wb.maxX);
+    const nowWater = isInWater(save.level, px, py);
+    if (nowWater !== foxInWater) {
+      foxInWater = nowWater;
+      spawnShockwave(px, py + 4, '#38BDF8', 68, 0.45);
+      spawnBurst(px, py + 4, '#E0F2FE', 14);
+      addText(px, py - 38, nowWater ? '扑通！潜水隐藏' : '哗啦！上岸', '#7DD3FC', 1.1);
+    }
     if (Math.abs(moveX) > 0.02) pFacing = moveX > 0 ? 1 : -1;
     walkAnim += dt * 14;
     stepDist += Math.hypot(dx, dy);
@@ -1207,12 +1225,19 @@ function update(dt) {
     let diff = angP - g.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    const sees = !inSafe && d < g.visionRange * vFactor * (carrying ? 1.18 : 1) && Math.abs(diff) < g.visionAngle * 0.5;
+    const waterStealth = foxInWater ? 0.45 : 1.0;
+    const sees = !inSafe && d < g.visionRange * vFactor * waterStealth * (carrying ? 1.18 : 1) && Math.abs(diff) < g.visionAngle * 0.5;
 
     if (sees) {
-      if (g.state !== 'chase') { g.state = 'chase'; addText(g.x, g.y - 40, '!', '#DC2626', 1.4); }
-      g.stateTimer = 2.4;
-    } else if (g.state === 'sleep' && !inSafe && d < 66 * vFactor) {
+      if (g.state !== 'chase') {
+        g.state = 'chase';
+        addText(g.x, g.y - 40, foxInWater ? '发现潜水狐! !' : '!', '#DC2626', foxInWater ? 1.25 : 1.45);
+        if (foxInWater) {
+          spawnShockwave(g.x, g.y, '#38BDF8', 70, 0.4);
+        }
+      }
+      g.stateTimer = 2.8;
+    } else if (g.state === 'sleep' && !inSafe && d < 68 * vFactor * waterStealth) {
       g.state = 'suspicious'; g.stateTimer = 1.2; g.angle = angP;
     }
 
@@ -1222,27 +1247,42 @@ function update(dt) {
     } else if (g.state === 'suspicious') {
       g.stateTimer -= dt;
       if (g.stateTimer <= 0) g.state = 'patrol';
+    } else if (g.state === 'scan') {
+      // Unpredictable look-around sweep across the courtyard!
+      g.stateTimer -= dt;
+      g.angle = g.scanBaseAngle + Math.sin(time * 3.4 + g.id * 1.7) * 1.15;
+      if (g.stateTimer <= 0) g.state = 'patrol';
     } else if (g.state === 'chase') {
       if (inSafe) g.state = 'patrol';
       else {
         const eggBoost = carrying && carrying.tier === 'dragon' ? 1.12 : carrying && carrying.tier === 'jade' ? 1.05 : 1;
         g.angle = angP;
-        g.x += Math.cos(angP) * g.chaseSpeed * gScale * eggBoost * dt;
-        g.y += Math.sin(angP) * g.chaseSpeed * gScale * eggBoost * dt;
+        g.x += Math.cos(angP) * g.chaseSpeed * gScale * eggBoost * 1.06 * dt;
+        g.y += Math.sin(angP) * g.chaseSpeed * gScale * eggBoost * 1.06 * dt;
       }
     } else {
       const wp = g.waypoints[g.wpIndex];
-      if (dist(g.x, g.y, wp.x, wp.y) < 10) g.wpIndex = (g.wpIndex + 1) % g.waypoints.length;
-      else {
+      if (dist(g.x, g.y, wp.x, wp.y) < 10) {
+        if (Math.random() < 0.45) {
+          // Randomly pause & scan left/right so guard paths feel alive!
+          g.state = 'scan';
+          g.stateTimer = 1.1 + Math.random() * 0.7;
+          g.scanBaseAngle = g.angle;
+        }
+        g.wpIndex = Math.random() < 0.25
+          ? Math.floor(Math.random() * g.waypoints.length)
+          : (g.wpIndex + 1) % g.waypoints.length;
+      } else {
         const a = Math.atan2(wp.y - g.y, wp.x - g.x);
         g.angle = a;
-        g.x += Math.cos(a) * g.speed * gScale * dt;
-        g.y += Math.sin(a) * g.speed * gScale * dt;
+        g.x += Math.cos(a) * g.speed * gScale * 1.12 * dt;
+        g.y += Math.sin(a) * g.speed * gScale * 1.12 * dt;
       }
     }
 
     g.y = clamp(g.y, 190, SAFE_ZONE_Y - g.radius - 10);
-    const gb = getWalkBounds(save.level, g.y);
+    // Allow chasing guards to LEAP right into the water after a spotted fox!
+    const gb = getWalkBounds(save.level, g.y, g.state === 'chase' && foxInWater);
     g.x = clamp(g.x, gb.minX, gb.maxX);
 
     if (!inSafe && invulnLeft <= 0 && g.state !== 'sleep' && dist(g.x, g.y, px, py) < g.radius + 13) {
@@ -1269,6 +1309,7 @@ function update(dt) {
       if (levelHearts <= 0) {
         save.levelEggs = 0;
         levelHearts = 3;
+  foxInWater = false;
         addText(WORLD_W / 2, brawlY - 88, '体力耗尽！本关重置 0/5', '#F87171', 1.28);
       }
       persist();
@@ -1447,46 +1488,77 @@ function render() {
     }
   });
 
-  // Fox Hero (with flying ragdoll shadow, spin, and dizzy stars!)
+  // Fox Hero (with flying ragdoll shadow, spin, dizzy stars, OR submerged pond-dive eyes!)
   const isFlying = phase === 'brawl' || phase === 'caught';
   const airOffset = isFlying ? foxZ * 0.65 : 0;
-  // Ground shadow shrinks slightly when launched high
-  ctx.fillStyle = 'rgba(43,27,20,0.28)';
-  ctx.beginPath();
-  ctx.ellipse(px, py + 24, clamp(26 - airOffset * 0.08, 10, 26), clamp(9 - airOffset * 0.03, 4, 9), 0, 0, Math.PI * 2);
-  ctx.fill();
 
-  ctx.save();
-  if (invulnLeft > 0 || speedBoostLeft > 0) {
-    ctx.strokeStyle = invulnLeft > 0 ? '#38BDF8' : '#FACC15';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(px, py - airOffset, 30, 0, Math.PI * 2); ctx.stroke();
-  }
-  ctx.translate(px, py - airOffset - (isFlying ? 0 : Math.abs(Math.sin(walkAnim)) * 4));
-  if (isFlying) {
-    ctx.rotate(foxRot);
-    const stretch = 1 + clamp(Math.abs(foxVz) / 1400, 0, 0.22);
-    ctx.scale(pFacing * stretch, 1 / Math.sqrt(stretch));
+  if (foxInWater && !isFlying) {
+    // Hilarious submerged stealth animation: expanding teal ripples + ONLY peeking eyes & ear tips!
+    const bob = Math.sin(time * 5.2) * 2;
+    for (let i = 0; i < 2; i++) {
+      const rPhase = (time * 1.1 + i * 0.5) % 1;
+      ctx.strokeStyle = `rgba(186,230,253,${(1 - rPhase) * 0.78})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(px, py + 8, 16 + rPhase * 22, 7 + rPhase * 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(14,116,144,0.48)';
+    ctx.beginPath(); ctx.ellipse(px, py + 8, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
+    // Ear tips peeking above water
+    ctx.fillStyle = '#EA580C'; ctx.strokeStyle = '#451A03'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(px - 15, py + bob); ctx.lineTo(px - 19, py - 14 + bob); ctx.lineTo(px - 6, py - 3 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px + 15, py + bob); ctx.lineTo(px + 19, py - 14 + bob); ctx.lineTo(px + 6, py - 3 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Wide sneaky peeking eyes!
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#3B1F0F'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(px - 7, py + 1 + bob, 5.5, 6.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(px + 7, py + 1 + bob, 5.5, 6.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const lookX = Math.sin(time * 2.2) * 1.8;
+    ctx.fillStyle = '#1C1917';
+    ctx.beginPath(); ctx.arc(px - 7 + lookX, py + 1 + bob, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px + 7 + lookX, py + 1 + bob, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#BAE6FD';
+    ctx.fillText('潜水中', px, py - 19 + bob);
   } else {
-    ctx.scale(pFacing, 1);
+    // Ground shadow shrinks slightly when launched high
+    ctx.fillStyle = 'rgba(43,27,20,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(px, py + 24, clamp(26 - airOffset * 0.08, 10, 26), clamp(9 - airOffset * 0.03, 4, 9), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    if (invulnLeft > 0 || speedBoostLeft > 0) {
+      ctx.strokeStyle = invulnLeft > 0 ? '#38BDF8' : '#FACC15';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(px, py - airOffset, 30, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.translate(px, py - airOffset - (isFlying ? 0 : Math.abs(Math.sin(walkAnim)) * 4));
+    if (isFlying) {
+      ctx.rotate(foxRot);
+      const stretch = 1 + clamp(Math.abs(foxVz) / 1400, 0, 0.22);
+      ctx.scale(pFacing * stretch, 1 / Math.sqrt(stretch));
+    } else {
+      ctx.scale(pFacing, 1);
+    }
+    // Fox visual evolution tier (grows from BOTH level progression & stat upgrades!)
+    const evoTier = Math.max(save.level || 1, 1 + Math.floor(((save.speedLvl || 0) + (save.stealthLvl || 0) + (save.valueLvl || 0)) / 2));
+    const isScared = (isFlying || anyChasing) && foxScaredImg.width > 0;
+    const activeFox = isScared ? foxScaredImg : foxImg;
+    const fH = isScared ? (90 + Math.sin(time * 24) * 5) : 74;
+
+    // Back-layer evolution cosmetics (aura, cape, scarf, orbiting orbs)
+    drawFoxEvolutionBack(ctx, evoTier, time, isScared, !isFlying && Math.hypot(joyVec.x, joyVec.y) > 0.08);
+
+    if (activeFox.width > 0) {
+      const fw = (activeFox.width / activeFox.height) * fH;
+      ctx.drawImage(activeFox, -fw / 2, isScared ? -fH * 0.58 : -41, fw, fH);
+    }
+
+    // Front-layer evolution cosmetics (crown, gem, orbiting golden orbs)
+    drawFoxEvolutionFront(ctx, evoTier, time, isScared);
+    ctx.restore();
   }
-  // Fox visual evolution tier (grows from BOTH level progression & stat upgrades!)
-  const evoTier = Math.max(save.level || 1, 1 + Math.floor(((save.speedLvl || 0) + (save.stealthLvl || 0) + (save.valueLvl || 0)) / 2));
-  const isScared = (isFlying || anyChasing) && foxScaredImg.width > 0;
-  const activeFox = isScared ? foxScaredImg : foxImg;
-  const fH = isScared ? (90 + Math.sin(time * 24) * 5) : 74;
-
-  // Back-layer evolution cosmetics (aura, cape, scarf, orbiting orbs)
-  drawFoxEvolutionBack(ctx, evoTier, time, isScared, !isFlying && Math.hypot(joyVec.x, joyVec.y) > 0.08);
-
-  if (activeFox.width > 0) {
-    const fw = (activeFox.width / activeFox.height) * fH;
-    ctx.drawImage(activeFox, -fw / 2, isScared ? -fH * 0.58 : -41, fw, fH);
-  }
-
-  // Front-layer evolution cosmetics (crown, gem, orbiting golden orbs)
-  drawFoxEvolutionFront(ctx, evoTier, time, isScared);
-  ctx.restore();
 
   // Heavy egg sweat indicator when carrying jade/dragon
   if (carrying && !isFlying && carrying.tier !== 'golden') {
