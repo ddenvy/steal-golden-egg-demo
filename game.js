@@ -25,7 +25,7 @@ const LEVEL_ROSTER = [
   { level: 2, name: '小柯基', sprite: 'corgi', sizePx: 66, radius: 18, speed: 62, chaseSpeed: 188, visionRange: 122, visionAngleDeg: 54, sleepSec: 4.0, extraPugs: 0, coinMult: 1.1 },
   { level: 3, name: '柴犬守卫', sprite: 'shiba', sizePx: 72, radius: 20, speed: 74, chaseSpeed: 208, visionRange: 130, visionAngleDeg: 56, sleepSec: 3.5, extraPugs: 0, coinMult: 1.2 },
   { level: 4, name: '比熊护卫', sprite: 'bichon', sizePx: 78, radius: 21, speed: 84, chaseSpeed: 224, visionRange: 136, visionAngleDeg: 58, sleepSec: 3.0, extraPugs: 0, coinMult: 1.35 },
-  { level: 5, name: '腊肠队长', sprite: 'dachshund', sizePx: 82, radius: 22, speed: 92, chaseSpeed: 238, visionRange: 142, visionAngleDeg: 60, sleepSec: 2.6, extraPugs: 1, coinMult: 1.5 },
+  { level: 5, name: '腊肠队长', sprite: 'dachshund', sizePx: 82, radius: 22, speed: 78, chaseSpeed: 210, visionRange: 132, visionAngleDeg: 56, sleepSec: 3.2, extraPugs: 1, coinMult: 1.5 },
   { level: 6, name: '二哈校尉', sprite: 'husky', sizePx: 88, radius: 24, speed: 100, chaseSpeed: 252, visionRange: 148, visionAngleDeg: 62, sleepSec: 2.3, extraPugs: 1, coinMult: 1.65 },
   { level: 7, name: '沙皮护法', sprite: 'sharpei', sizePx: 92, radius: 25, speed: 108, chaseSpeed: 266, visionRange: 152, visionAngleDeg: 64, sleepSec: 2.0, extraPugs: 1, coinMult: 1.85 },
   { level: 8, name: '松狮都统', sprite: 'chow', sizePx: 98, radius: 27, speed: 116, chaseSpeed: 280, visionRange: 158, visionAngleDeg: 66, sleepSec: 1.8, extraPugs: 1, coinMult: 2.05 },
@@ -357,6 +357,7 @@ let foxVz = 0;
 let foxRot = 0;
 let foxSpin = 0;
 let foxBounces = 0;
+let levelHearts = 3;
 let hitstopTimer = 0;
 let adKind = '';
 let adLeft = 0;
@@ -412,11 +413,11 @@ const BTNS = {
   hoard: { x: 402, y: 20, w: 38, h: 34 },
   langSet: { x: 446, y: 20, w: 38, h: 34 },
   sound: { x: 490, y: 20, w: 38, h: 34 },
-  adSpeed: { x: 18, y: 760 + dockShiftY, w: 246, h: 40 },
-  adCoin: { x: 276, y: 760 + dockShiftY, w: 246, h: 40 },
-  upgSpeed: { x: 18, y: 808 + dockShiftY, w: 162, h: 58 },
-  upgStealth: { x: 189, y: 808 + dockShiftY, w: 162, h: 58 },
-  upgValue: { x: 360, y: 808 + dockShiftY, w: 162, h: 58 },
+  adSpeed: { x: 22, y: 758 + dockShiftY, w: 240, h: 34 },
+  adCoin: { x: 278, y: 758 + dockShiftY, w: 240, h: 34 },
+  upgSpeed: { x: 18, y: 798 + dockShiftY, w: 162, h: 68 },
+  upgStealth: { x: 189, y: 798 + dockShiftY, w: 162, h: 68 },
+  upgValue: { x: 360, y: 798 + dockShiftY, w: 162, h: 68 },
   revive: { x: 115, y: 440, w: 310, h: 58 },
   retry: { x: 115, y: 512, w: 310, h: 48 },
   lvlDouble: { x: 110, y: 505, w: 320, h: 56 },
@@ -448,6 +449,7 @@ function loadLevel() {
   py = SAFE_ZONE_Y + 52;
   carrying = null;
   reviveUsed = false;
+  levelHearts = 3;
   foxVx = 0; foxVy = 0; foxZ = 0; foxVz = 0; foxRot = 0; foxSpin = 0; foxBounces = 0; hitstopTimer = 0;
   particles = [];
   footsteps = [];
@@ -487,20 +489,20 @@ function loadLevel() {
 
   if (ldef.extraPugs >= 1) {
     guards.push({
-      id: 1, x: 155, y: 445, angle: 0, radius: 17,
-      speed: Math.max(44, ldef.speed * 0.76), chaseSpeed: Math.max(92, ldef.chaseSpeed * 0.78),
-      visionRange: ldef.visionRange * 0.82, visionAngle: (54 * Math.PI) / 180,
+      id: 1, x: 270, y: 540, angle: 0, radius: 16,
+      speed: Math.max(42, ldef.speed * 0.68), chaseSpeed: Math.max(88, ldef.chaseSpeed * 0.7),
+      visionRange: ldef.visionRange * 0.76, visionAngle: (48 * Math.PI) / 180,
       state: 'patrol', stateTimer: 0,
-      waypoints: [{ x: 140, y: 445 }, { x: 400, y: 445 }], wpIndex: 1, sprite: 'pug', sizePx: 54,
+      waypoints: [{ x: 180, y: 540 }, { x: 360, y: 540 }], wpIndex: 1, sprite: 'pug', sizePx: 52,
     });
   }
   if (ldef.extraPugs >= 2) {
     guards.push({
-      id: 2, x: 385, y: 545, angle: Math.PI, radius: 18,
-      speed: Math.max(50, ldef.speed * 0.82), chaseSpeed: Math.max(100, ldef.chaseSpeed * 0.82),
-      visionRange: ldef.visionRange * 0.84, visionAngle: (56 * Math.PI) / 180,
+      id: 2, x: 350, y: 420, angle: Math.PI, radius: 17,
+      speed: Math.max(48, ldef.speed * 0.72), chaseSpeed: Math.max(96, ldef.chaseSpeed * 0.74),
+      visionRange: ldef.visionRange * 0.78, visionAngle: (50 * Math.PI) / 180,
       state: 'patrol', stateTimer: 0,
-      waypoints: [{ x: 395, y: 545 }, { x: 145, y: 545 }], wpIndex: 1, sprite: 'pug', sizePx: 54,
+      waypoints: [{ x: 355, y: 420 }, { x: 185, y: 420 }], wpIndex: 1, sprite: 'pug', sizePx: 52,
     });
   }
 }
@@ -1109,12 +1111,24 @@ function update(dt) {
         spawnShockwave(egg.x, egg.y, EGG_META[egg.tier].color1, 95, 0.45);
         spawnBurst(egg.x, egg.y, EGG_META[egg.tier].color1, 18);
         addText(px, py - 58, '得手啦！快跑！', '#FEF08A', 1.2);
+        // Fair stealth noise radius (scales with egg weight & player's Stealth level!)
+        const noiseBase = egg.tier === 'golden' ? 135 : egg.tier === 'jade' ? 195 : 255;
+        const vFac = Math.max(0.55, 1 - save.stealthLvl * 0.075);
+        const alertRadius = noiseBase * vFac;
+        let alertedAny = false;
         guards.forEach((g) => {
-          g.state = 'chase';
-          g.stateTimer = 4.0;
-          addText(g.x, g.y - 42, '!', '#DC2626', 1.45);
+          if (dist(g.x, g.y, px, py) <= alertRadius) {
+            g.state = 'chase';
+            g.stateTimer = 3.2;
+            alertedAny = true;
+            addText(g.x, g.y - 42, '!', '#DC2626', 1.45);
+          } else if (g.state === 'sleep' && dist(g.x, g.y, px, py) <= alertRadius * 1.35) {
+            g.state = 'suspicious';
+            g.stateTimer = 1.6;
+            addText(g.x, g.y - 42, '?', '#F59E0B', 1.3);
+          }
         });
-        alertFlash = 0.6;
+        if (alertedAny) alertFlash = 0.55;
       }
     } else {
       egg.grabProgress = Math.max(0, egg.grabProgress - dt * 2.2);
@@ -1245,6 +1259,19 @@ function update(dt) {
         carrying = null;
       }
       const launchAng = Math.atan2(py - g.y, px - g.x);
+      // Fair & tense death penalty: drop a small coin stack + lose 1 heart (3 hearts = reset level eggs)
+      const coinLoss = save.coins > 0 ? Math.min(45, Math.max(5, Math.round(save.coins * 0.12))) : 0;
+      if (coinLoss > 0) {
+        save.coins = Math.max(0, save.coins - coinLoss);
+        addText(brawlX, brawlY - 56, `-${coinLoss} 金币`, '#EF4444', 1.35);
+      }
+      levelHearts = Math.max(0, levelHearts - 1);
+      if (levelHearts <= 0) {
+        save.levelEggs = 0;
+        levelHearts = 3;
+        addText(WORLD_W / 2, brawlY - 88, '体力耗尽！本关重置 0/5', '#F87171', 1.28);
+      }
+      persist();
       foxVx = Math.cos(launchAng) * 470;
       foxVy = Math.sin(launchAng) * 320 + 40;
       foxZ = 8;
@@ -1577,7 +1604,7 @@ function render() {
   drawGameIcon('gear', BTNS.langSet.x + 19, BTNS.langSet.y + 17, 9.5);
   drawGameIcon(save.soundOn ? 'sound' : 'mute', BTNS.sound.x + 19, BTNS.sound.y + 17, 9.5);
 
-  // Compact Daily Retention button (7-day login + daily quests + red dot!)
+  // Compact Daily Retention button + 3 Hearts indicator
   if (phase === 'playing') {
     ctx.fillStyle = 'rgba(75,43,24,0.92)'; ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 2;
     rr(ctx, BTNS.dailyBtn.x, BTNS.dailyBtn.y, BTNS.dailyBtn.w, BTNS.dailyBtn.h, 15); ctx.fill(); ctx.stroke();
@@ -1588,6 +1615,13 @@ function render() {
       ctx.fillStyle = '#EF4444'; ctx.strokeStyle = '#FFF'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(BTNS.dailyBtn.x + BTNS.dailyBtn.w - 4, BTNS.dailyBtn.y + 4, rp, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
+    // Hearts right below the level pill (clear death-penalty tension!)
+    const hStr = '♥'.repeat(levelHearts) + '♡'.repeat(Math.max(0, 3 - levelHearts));
+    ctx.font = 'bold 16px sans-serif';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(43,27,20,0.85)';
+    ctx.strokeText(hStr, WORLD_W / 2, 76);
+    ctx.fillStyle = levelHearts === 1 ? '#EF4444' : '#FB7185';
+    ctx.fillText(hStr, WORLD_W / 2, 76);
   }
 
   // Joystick (playing)
@@ -1602,9 +1636,9 @@ function render() {
     ctx.beginPath(); ctx.arc(bx + joyVec.x * 26, by + joyVec.y * 26, 15, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1;
 
-    // Bottom Dock (custom vector icons!)
-    drawBtnWithIcon(BTNS.adSpeed, speedBoostLeft > 0 ? 'bolt' : 'video', speedBoostLeft > 0 ? `${Math.ceil(speedBoostLeft)}s` : '2× 速度', '#0284C7', '#FEF08A', '#FFF');
-    drawBtnWithIcon(BTNS.adCoin, coinBoostLeft > 0 ? 'coin' : 'video', coinBoostLeft > 0 ? `${Math.ceil(coinBoostLeft)}s` : '2× 金币', '#D97706', '#FEF08A', '#451A03');
+    // Bottom Dock (chunkier hero upgrades + sleeker softer ad boost pills!)
+    drawBtnWithIcon(BTNS.adSpeed, speedBoostLeft > 0 ? 'bolt' : 'video', speedBoostLeft > 0 ? `${Math.ceil(speedBoostLeft)}s` : '2× 速度', 'rgba(2,132,199,0.9)', '#E0F2FE', '#FFF');
+    drawBtnWithIcon(BTNS.adCoin, coinBoostLeft > 0 ? 'coin' : 'video', coinBoostLeft > 0 ? `${Math.ceil(coinBoostLeft)}s` : '2× 金币', 'rgba(217,119,6,0.9)', '#FEF08A', '#FFFBEB');
     drawUpg(BTNS.upgSpeed, 'bolt', '速度', save.speedLvl, upgradeCost(50, save.speedLvl), `+${save.speedLvl * 18}`);
     const vCut = Math.min(45, Math.round(save.stealthLvl * 7.5));
     drawUpg(BTNS.upgStealth, 'paw', '潜行', save.stealthLvl, upgradeCost(55, save.stealthLvl), `视野-${vCut}%`);
@@ -2246,17 +2280,17 @@ function drawBtnWithIcon(b, iconKind, text, fill, stroke, textCol) {
 }
 
 function drawUpg(b, iconKind, label, lvl, cost, statText) {
-  ctx.globalAlpha = save.coins >= cost ? 1 : 0.56;
-  ctx.fillStyle = 'rgba(75,43,24,0.94)'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 2;
-  rr(ctx, b.x, b.y, b.w, b.h, 12); ctx.fill(); ctx.stroke();
-  drawGameIcon(iconKind, b.x + b.w / 2 - 22, b.y + 15, 7.5);
+  ctx.globalAlpha = save.coins >= cost ? 1 : 0.62;
+  ctx.fillStyle = 'rgba(75,43,24,0.95)'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 2.4;
+  rr(ctx, b.x, b.y, b.w, b.h, 14); ctx.fill(); ctx.stroke();
+  drawGameIcon(iconKind, b.x + b.w / 2 - 26, b.y + 18, 9);
   ctx.textAlign = 'left';
-  ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#FFFBEB'; ctx.fillText(label, b.x + b.w / 2 - 10, b.y + 19);
+  ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#FFFBEB'; ctx.fillText(label, b.x + b.w / 2 - 12, b.y + 23);
   ctx.textAlign = 'center';
-  ctx.font = '10px sans-serif'; ctx.fillStyle = '#FDE68A'; ctx.fillText(`Lv.${lvl + 1}${statText ? ' · ' + statText : ''}`, b.x + b.w / 2, b.y + 34);
-  drawGameIcon('coin', b.x + b.w / 2 - 18, b.y + 46, 6.2);
-  ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#4ADE80'; ctx.textAlign = 'left';
-  ctx.fillText(`${cost}`, b.x + b.w / 2 - 7, b.y + 50);
+  ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#FDE68A'; ctx.fillText(`Lv.${lvl + 1}${statText ? ' · ' + statText : ''}`, b.x + b.w / 2, b.y + 40);
+  drawGameIcon('coin', b.x + b.w / 2 - 20, b.y + 54, 7.2);
+  ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#4ADE80'; ctx.textAlign = 'left';
+  ctx.fillText(`${cost}`, b.x + b.w / 2 - 8, b.y + 59);
   ctx.globalAlpha = 1;
 }
 
