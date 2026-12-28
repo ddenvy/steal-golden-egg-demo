@@ -1135,6 +1135,10 @@ function update(dt) {
     const nowWater = isInWater(save.level, px, py);
     if (nowWater !== foxInWater) {
       foxInWater = nowWater;
+      if (nowWater && !save.seenWaterTip) {
+        save.seenWaterTip = true;
+        persist();
+      }
       spawnShockwave(px, py + 4, '#38BDF8', 68, 0.45);
       spawnBurst(px, py + 4, '#E0F2FE', 14);
       addText(px, py - 38, nowWater ? '扑通！潜水隐藏' : '哗啦！上岸', '#7DD3FC', 1.1);
@@ -1758,6 +1762,11 @@ function render() {
     ctx.fillStyle = '#FFFBEB';
     ctx.beginPath(); ctx.arc(bx + joyVec.x * 26, by + joyVec.y * 26, 15, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1;
+
+    // Contextual non-blocking onboarding tutorial on Lv.1 & Lv.2
+    if (save.level === 1 || (save.level === 2 && !save.seenWaterTip)) {
+      drawContextualTutorial();
+    }
 
     // Bottom Dock (chunkier hero upgrades + sleeker softer ad boost pills!)
     drawBtnWithIcon(BTNS.adSpeed, speedBoostLeft > 0 ? 'bolt' : 'video', speedBoostLeft > 0 ? `${Math.ceil(speedBoostLeft)}s` : '2× 速度', 'rgba(2,132,199,0.9)', '#E0F2FE', '#FFF');
@@ -2409,6 +2418,70 @@ function drawFancyEgg(c, tier, x, y, rx, ry, t, locked) {
   c.fillStyle = 'rgba(255,255,255,0.68)';
   c.beginPath(); c.ellipse(-rx * 0.34, -ry * 0.38, rx * 0.24, ry * 0.16, -0.5, 0, Math.PI * 2); c.fill();
   c.restore();
+}
+
+function drawContextualTutorial() {
+  const pulse = Math.sin(time * 7) * 5;
+  let tip = '';
+  let tx = 0, ty = 0, dir = 1; // dir 1 = arrow points down, -1 = points up
+
+  if (save.level === 1) {
+    if (!carrying && (save.levelEggs || 0) === 0) {
+      const targetEgg = eggs.find((e) => e.respawnTimer <= 0 && e.tier === 'golden') || eggs[0];
+      if (!targetEgg) return;
+      tip = '按住屏幕或拖动摇杆，靠近夺蛋！';
+      tx = targetEgg.x;
+      ty = targetEgg.y - 42 + pulse;
+      dir = 1;
+      // Glowing target ring around egg
+      ctx.strokeStyle = 'rgba(254,240,138,0.92)'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(targetEgg.x, targetEgg.y, 34 + Math.abs(pulse) * 0.8, 0, Math.PI * 2); ctx.stroke();
+    } else if (carrying && (save.levelEggs || 0) === 0) {
+      tip = '快回绿色「安全区」交蛋！';
+      tx = WORLD_W / 2;
+      ty = SAFE_BOX.y - 26 + pulse;
+      dir = 1;
+    } else if ((save.levelEggs || 0) >= 1 && save.coins >= 50 && (save.speedLvl + save.stealthLvl + save.valueLvl) === 0) {
+      tip = '点下方升级速度 / 潜行，更容易过关！';
+      tx = BTNS.upgSpeed.x + BTNS.upgSpeed.w / 2;
+      ty = BTNS.upgSpeed.y - 28 + pulse;
+      dir = 1;
+    } else {
+      return;
+    }
+  } else if (save.level === 2 && !save.seenWaterTip) {
+    tip = '跳进旁边池塘可以「潜水隐藏」躲视野！';
+    tx = 112;
+    ty = 486 + pulse;
+    dir = 1;
+    ctx.strokeStyle = 'rgba(56,189,248,0.88)'; ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.ellipse(106, 518, 34, 48, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+  } else {
+    return;
+  }
+
+  // Animated bouncing triangle arrow
+  ctx.save();
+  ctx.fillStyle = '#FEF08A'; ctx.strokeStyle = '#78350F'; ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  if (dir === 1) {
+    ctx.moveTo(tx, ty + 14); ctx.lineTo(tx - 11, ty); ctx.lineTo(tx + 11, ty);
+  } else {
+    ctx.moveTo(tx, ty - 14); ctx.lineTo(tx - 11, ty); ctx.lineTo(tx + 11, ty);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  // Crisp non-blocking floating instruction banner
+  const bw = 340, bh = 32;
+  const bx = WORLD_W / 2 - bw / 2;
+  const by = 96;
+  ctx.fillStyle = 'rgba(43,27,20,0.88)'; ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2;
+  rr(ctx, bx, by, bw, bh, 16); ctx.fill(); ctx.stroke();
+  ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#FEF08A';
+  ctx.fillText(tip, WORLD_W / 2, by + 21);
 }
 
 // Official WeChat Mini-Game CADPA 8+ badge + complete 《健康游戏忠告》 text
