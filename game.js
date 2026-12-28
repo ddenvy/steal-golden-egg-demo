@@ -123,8 +123,8 @@ function toWorld(sx, sy) {
 // Daily Retention Constants (100% pure IAA, zero server!)
 const LOGIN_REWARDS = [50, 80, 120, 160, 220, 300, 500];
 const DAILY_QUEST_DEFS = [
-  { id: 'steal5', label: '偷取 5 枚蛋', target: 5, reward: 80 },
-  { id: 'heavy2', label: '偷取 2 枚重蛋（玉/龙/凤）', target: 2, reward: 120 },
+  { id: 'steal5', label: '夺取 5 枚蛋', target: 5, reward: 80 },
+  { id: 'heavy2', label: '夺取 2 枚重蛋（玉/龙/凤）', target: 2, reward: 120 },
   { id: 'upg1', label: '升级 1 次属性', target: 1, reward: 90 },
 ];
 
@@ -387,6 +387,7 @@ let adTimer = null;
 let levelClearInfo = null; // { clearedLevel, bonus, doubled, unlockedMap, nextLevel }
 let posterMode = 'hoard';
 let posterReturnPhase = 'hoard';
+let showAgeModal = false;
 let fireworks = [];
 let confetti = [];
 let fwCooldown = 0;
@@ -662,6 +663,16 @@ wx.onTouchStart((e) => {
     return;
   }
   if (phase === 'title') {
+    if (showAgeModal) {
+      showAgeModal = false;
+      return;
+    }
+    // Tap the CADPA 8+ badge to open official 适龄提示说明
+    const playY = 674 + dockShiftY * 0.45;
+    if (hitBtn(pt.x, pt.y, { x: WORLD_W / 2 + 174, y: playY + 86, w: 72, h: 82 })) {
+      showAgeModal = true;
+      return;
+    }
     if (hitBtn(pt.x, pt.y, BTNS.play)) {
       loadLevel();
       if (pendingOfflineCoins > 0) phase = 'offline';
@@ -843,7 +854,7 @@ wx.onTouchStart((e) => {
       spawnShockwave(px, py, '#60A5FA', 95, 0.5);
       spawnBurst(px, py, '#93C5FD', 16);
       const pct = Math.min(45, Math.round(save.stealthLvl * 7.5));
-      addText(px, py - 48, `视野-${pct}% · 偷蛋更快!`, '#93C5FD', 1.15);
+      addText(px, py - 48, `视野-${pct}% · 夺蛋更快!`, '#93C5FD', 1.15);
     }
     return;
   }
@@ -1834,6 +1845,32 @@ function render() {
       ctx.restore();
 
       drawComplianceFooter(WORLD_W / 2, playY + 78);
+      if (showAgeModal) {
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, vw, vh);
+        ctx.restore();
+        ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#6CC24A'; ctx.lineWidth = 4;
+        rr(ctx, 56, 230, 428, 390, 24); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = '#166534';
+        ctx.fillText('适龄提示说明（8+）', WORLD_W / 2, 278);
+        ctx.textAlign = 'left';
+        ctx.font = '13px sans-serif'; ctx.fillStyle = '#374151';
+        const ageLines = [
+          '1. 本游戏是一款休闲潜行躲避类小游戏，适用于年满',
+          '   8 周岁及以上的用户，建议未成年人在家长监护下',
+          '   使用游戏产品。',
+          '2. 本游戏采用可爱国风手绘卡通风格，不含血腥、暴力、',
+          '   恐怖、赌博或不良内容。',
+          '3. 本游戏为单机休闲模式，无陌生人文字/语音社交',
+          '   系统，无应用内付费充值功能。',
+          '4. 游戏有助于锻炼反应速度、观察力与手眼协调能力，',
+          '   请合理安排时间，享受健康生活。',
+        ];
+        ageLines.forEach((ln, idx) => ctx.fillText(ln, 82, 322 + idx * 25));
+        drawBtn({ x: 165, y: 552, w: 210, h: 46 }, '我知道了', '#16A34A', '#14532D', '#FFF');
+      }
     }
   }
 
@@ -1945,7 +1982,7 @@ function render() {
     ctx.fillText('每日福利 · 签到与任务', WORLD_W / 2, 206);
     const rate = getOfflineRatePerMin();
     ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#047857';
-    ctx.fillText(rate > 0 ? `金蛋窝离线产金：${rate.toFixed(1)} 金币/分钟（最多存6小时）` : '偷到蛋后开启「离线金蛋窝」自动产金', WORLD_W / 2, 228);
+    ctx.fillText(rate > 0 ? `金蛋窝离线产金：${rate.toFixed(1)} 金币/分钟（最多存6小时）` : '收集蛋后开启「离线金蛋窝」自动产金', WORLD_W / 2, 228);
 
     // 7-Day Login Streak Cards
     const canLogin = save.lastLoginDate !== todayKey();
@@ -2013,7 +2050,7 @@ function render() {
     ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = '#991B1B';
     ctx.fillText('🥚 我的宝库 · 图鉴', WORLD_W / 2, 218);
     ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#78350F';
-    ctx.fillText(`累计偷蛋：${save.totalEggs || 0} 枚  |  最高第 ${save.maxLevel || 1} 关`, WORLD_W / 2, 242);
+    ctx.fillText(`累计夺蛋：${save.totalEggs || 0} 枚  |  最高第 ${save.maxLevel || 1} 关`, WORLD_W / 2, 242);
 
     // 4 Egg Tier Cards (live jewel eggs or dark silhouettes + lore tags!)
     const tiers = ['golden', 'jade', 'dragon', 'phoenix'];
@@ -2465,7 +2502,7 @@ function getSharePayload() {
   const dragons = (save.eggCounts && save.eggCounts.dragon) || 0;
   const dragonPart = dragons > 0 ? `，还抢到 ${dragons} 枚龙蛋` : '';
   return {
-    title: `我在《萌宠夺金蛋》闯到第${maxLv}关，已偷 ${eggsCount} 枚蛋${dragonPart}！敢来挑战吗？`,
+    title: `我在《萌宠夺金蛋》闯到第${maxLv}关，已夺 ${eggsCount} 枚蛋${dragonPart}！敢来挑战吗？`,
     imageUrl: 'assets/splash_bg.jpg',
   };
 }
@@ -2534,7 +2571,7 @@ function drawPosterContent(pc, PW, PH, mode) {
   const ec = save.eggCounts || { golden: 0, jade: 0, dragon: 0, phoenix: 0 };
   const stats = [
     ['最高关卡', `第 ${save.maxLevel || 1} 关`],
-    ['累计偷蛋', `${save.totalEggs || 0} 枚`],
+    ['累计夺蛋', `${save.totalEggs || 0} 枚`],
     ['凤蛋收藏', `${ec.phoenix || 0} 枚`],
   ];
   stats.forEach(([label, val], i) => {
