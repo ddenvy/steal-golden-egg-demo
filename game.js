@@ -395,9 +395,9 @@ let fwCooldown = 0;
 // Joystick
 function isInWater(level, x, y) {
   if (level === 2) {
-    // Exact visual ponds on bg_lv2.jpg: left pond is higher, right pond is lower!
-    if (y >= 355 && y <= 475 && x < 128) return true;
-    if (y >= 485 && y <= 615 && x > 412) return true;
+    // Only actual blue water at the far left/right edges (NOT the dry grass/stone bank!)
+    if (y >= 350 && y <= 465 && x < 92) return true;
+    if (y >= 495 && y <= 610 && x > 448) return true;
     return false;
   }
   if (level === 5 && y >= 315 && y <= 645) return x < 164 || x > 376;
@@ -411,10 +411,10 @@ function getWalkBounds(level, y, allowWater) {
     if (level === 5 || level === 10) return { minX: 78, maxX: 462 };
     return { minX: 66, maxX: 474 };
   }
-  // Allow the fox to dive strictly into the ACTUAL ponds on Lv.2 & Lv.5!
+  // Allow the fox to cross the bank and dive into the ACTUAL water ponds on Lv.2 & Lv.5!
   if (allowWater && level === 2) {
-    const minX = (y >= 355 && y <= 475) ? 28 : (y < 310 ? 132 : 158);
-    const maxX = (y >= 485 && y <= 615) ? 512 : (y < 310 ? 408 : 382);
+    const minX = (y >= 350 && y <= 465) ? 24 : (y < 310 ? 132 : 158);
+    const maxX = (y >= 495 && y <= 610) ? 516 : (y < 310 ? 408 : 382);
     return { minX, maxX };
   }
   if (allowWater && level === 5 && y >= 315 && y <= 645) return { minX: 54, maxX: 486 };
@@ -2460,12 +2460,12 @@ function drawContextualTutorial() {
     }
   } else if (save.level === 2 && !save.seenWaterTip) {
     tip = '跳进旁边池塘可以「潜水隐藏」躲视野！';
-    tx = 72;
-    ty = 382 + pulse;
+    tx = 52;
+    ty = 372 + pulse;
     dir = 1;
     ctx.strokeStyle = 'rgba(56,189,248,0.88)'; ctx.lineWidth = 3;
     ctx.setLineDash([8, 6]);
-    ctx.beginPath(); ctx.ellipse(72, 418, 42, 42, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(52, 410, 34, 38, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
   } else {
     return;
