@@ -1804,8 +1804,9 @@ function render() {
     ctx.fillText('潜行抢蛋 · 躲开守卫 · 升级逃跑', 0, 34);
     ctx.restore();
 
+    // Official CADPA 8+ badge + complete mandatory 《健康游戏忠告》 footer (WeChat compliance)
     if (phase === 'splash') {
-      const barX = 72, barY = 768 + dockShiftY * 0.65, barW = 396, barH = 22;
+      const barX = 72, barY = 722 + dockShiftY * 0.45, barW = 396, barH = 22;
       ctx.fillStyle = 'rgba(43,27,20,0.86)'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 3;
       rr(ctx, barX, barY, barW, barH, 11); ctx.fill(); ctx.stroke();
       const fillW = Math.max(22, (barW - 6) * splashProgress);
@@ -1814,28 +1815,25 @@ function render() {
       ctx.fillStyle = barG;
       rr(ctx, barX + 3, barY + 3, fillW, barH - 6, 8); ctx.fill();
 
-      const tip = splashProgress < 0.35 ? '正在打开宝库...' : splashProgress < 0.72 ? '唤醒狗狗守卫...' : '准备偷金蛋啦！';
+      const tip = splashProgress < 0.35 ? '正在打开宝库...' : splashProgress < 0.72 ? '唤醒狗狗守卫...' : '准备夺金蛋啦！';
       ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
       ctx.lineWidth = 4; ctx.strokeStyle = '#3B1F0F';
       ctx.strokeText(`${tip} ${Math.round(splashProgress * 100)}%`, WORLD_W / 2, barY - 12);
       ctx.fillStyle = '#FFFBEB';
       ctx.fillText(`${tip} ${Math.round(splashProgress * 100)}%`, WORLD_W / 2, barY - 12);
+      drawComplianceFooter(WORLD_W / 2, barY + 38);
     } else {
-      const playY = 730 + dockShiftY * 0.55;
+      const playY = 674 + dockShiftY * 0.45;
       BTNS.play.y = playY;
       const pScale = 1 + Math.sin(time * 4.5) * 0.025;
       ctx.save();
       ctx.translate(BTNS.play.x + BTNS.play.w / 2, BTNS.play.y + BTNS.play.h / 2);
       ctx.scale(pScale, pScale);
       ctx.translate(-(BTNS.play.x + BTNS.play.w / 2), -(BTNS.play.y + BTNS.play.h / 2));
-      drawBtn(BTNS.play, '开始偷蛋', '#DC2626', '#FEF08A', '#FFFBEB');
+      drawBtn(BTNS.play, '开始夺蛋', '#DC2626', '#FEF08A', '#FFFBEB');
       ctx.restore();
 
-      ctx.fillStyle = '#16A34A'; rr(ctx, WORLD_W / 2 - 22, playY + 78, 44, 20, 6); ctx.fill();
-      ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = '#FFF'; ctx.textAlign = 'center';
-      ctx.fillText('8+', WORLD_W / 2, playY + 92);
-      ctx.font = '11px sans-serif'; ctx.fillStyle = '#FFFBEB';
-      ctx.fillText('适度游戏益脑，沉迷游戏伤身，合理安排时间', WORLD_W / 2, playY + 112);
+      drawComplianceFooter(WORLD_W / 2, playY + 78);
     }
   }
 
@@ -2374,6 +2372,60 @@ function drawFancyEgg(c, tier, x, y, rx, ry, t, locked) {
   c.fillStyle = 'rgba(255,255,255,0.68)';
   c.beginPath(); c.ellipse(-rx * 0.34, -ry * 0.38, rx * 0.24, ry * 0.16, -0.5, 0, Math.PI * 2); c.fill();
   c.restore();
+}
+
+// Official WeChat Mini-Game CADPA 8+ badge + complete 《健康游戏忠告》 text
+function drawComplianceFooter(cx, topY) {
+  const boxW = 508;
+  const boxH = 98;
+  const bx = cx - boxW / 2;
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = 'rgba(120,72,36,0.45)';
+  ctx.lineWidth = 1.5;
+  rr(ctx, bx, topY, boxW, boxH, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  // Official full 《健康游戏忠告》 text (left column)
+  const lines = [
+    '健康游戏忠告：抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
+    '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。本公司积极履行',
+    '《网络游戏行业防沉迷自律公约》。根据国家新闻出版署《关于防止未成年人',
+    '沉迷网络游戏的通知》《关于进一步严格管理 切实防止未成年人沉迷网络游戏',
+    '的通知》，所有网络游戏用户均需使用有效身份信息完成账号实名注册后方可',
+    '进入游戏，认证为未成年人的玩家将受到防沉迷功能限制。',
+  ];
+  ctx.textAlign = 'left';
+  ctx.font = '10.5px sans-serif';
+  ctx.fillStyle = '#374151';
+  lines.forEach((ln, i) => {
+    ctx.fillText(ln, bx + 12, topY + 18 + i * 14);
+  });
+
+  // Official CADPA 8+ 适龄提示 badge (right column)
+  const ix = bx + boxW - 76;
+  const iy = topY + 12;
+  const iw = 64;
+  const ih = 74;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 2.2;
+  rr(ctx, ix, iy, iw, ih, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#6CC24A';
+  rr(ctx, ix + 4, iy + 4, iw - 8, 46, 5);
+  ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText('8+', ix + iw / 2, iy + 32);
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillText('CADPA', ix + iw / 2, iy + 46);
+  ctx.fillStyle = '#111827';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillText('适龄提示', ix + iw / 2, iy + 67);
 }
 
 function drawBtn(b, text, fill, stroke, textCol) {
