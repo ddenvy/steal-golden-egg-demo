@@ -394,7 +394,12 @@ let fwCooldown = 0;
 
 // Joystick
 function isInWater(level, x, y) {
-  if (level === 2 && y >= 410 && y <= 625) return x < 142 || x > 398;
+  if (level === 2) {
+    // Exact visual ponds on bg_lv2.jpg: left pond is higher, right pond is lower!
+    if (y >= 355 && y <= 475 && x < 128) return true;
+    if (y >= 485 && y <= 615 && x > 412) return true;
+    return false;
+  }
   if (level === 5 && y >= 315 && y <= 645) return x < 164 || x > 376;
   return false;
 }
@@ -406,8 +411,12 @@ function getWalkBounds(level, y, allowWater) {
     if (level === 5 || level === 10) return { minX: 78, maxX: 462 };
     return { minX: 66, maxX: 474 };
   }
-  // Allow the fox to dive right into the koi ponds (Lv.2) & lotus pond (Lv.5)!
-  if (allowWater && level === 2 && y >= 410 && y <= 625) return { minX: 60, maxX: 480 };
+  // Allow the fox to dive strictly into the ACTUAL ponds on Lv.2 & Lv.5!
+  if (allowWater && level === 2) {
+    const minX = (y >= 355 && y <= 475) ? 28 : (y < 310 ? 132 : 158);
+    const maxX = (y >= 485 && y <= 615) ? 512 : (y < 310 ? 408 : 382);
+    return { minX, maxX };
+  }
   if (allowWater && level === 5 && y >= 315 && y <= 645) return { minX: 54, maxX: 486 };
   switch (level) {
     case 1: return y < 325 ? { minX: 98, maxX: 442 } : { minX: 112, maxX: 428 };
@@ -2451,12 +2460,12 @@ function drawContextualTutorial() {
     }
   } else if (save.level === 2 && !save.seenWaterTip) {
     tip = '跳进旁边池塘可以「潜水隐藏」躲视野！';
-    tx = 112;
-    ty = 486 + pulse;
+    tx = 72;
+    ty = 382 + pulse;
     dir = 1;
     ctx.strokeStyle = 'rgba(56,189,248,0.88)'; ctx.lineWidth = 3;
     ctx.setLineDash([8, 6]);
-    ctx.beginPath(); ctx.ellipse(106, 518, 34, 48, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(72, 418, 42, 42, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
   } else {
     return;
