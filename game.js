@@ -387,7 +387,6 @@ let adTimer = null;
 let levelClearInfo = null; // { clearedLevel, bonus, doubled, unlockedMap, nextLevel }
 let posterMode = 'hoard';
 let posterReturnPhase = 'hoard';
-let showAgeModal = false;
 let fireworks = [];
 let confetti = [];
 let fwCooldown = 0;
@@ -672,16 +671,6 @@ wx.onTouchStart((e) => {
     return;
   }
   if (phase === 'title') {
-    if (showAgeModal) {
-      showAgeModal = false;
-      return;
-    }
-    // Tap the CADPA 8+ badge to open official 适龄提示说明
-    const playY = 674 + dockShiftY * 0.45;
-    if (hitBtn(pt.x, pt.y, { x: WORLD_W / 2 + 174, y: playY + 86, w: 72, h: 82 })) {
-      showAgeModal = true;
-      return;
-    }
     if (hitBtn(pt.x, pt.y, BTNS.play)) {
       loadLevel();
       if (pendingOfflineCoins > 0) phase = 'offline';
@@ -1862,33 +1851,7 @@ function render() {
       drawBtn(BTNS.play, '开始夺蛋', '#DC2626', '#FEF08A', '#FFFBEB');
       ctx.restore();
 
-      drawComplianceFooter(WORLD_W / 2, playY + 78);
-      if (showAgeModal) {
-        ctx.save();
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, vw, vh);
-        ctx.restore();
-        ctx.fillStyle = '#FFFBEB'; ctx.strokeStyle = '#6CC24A'; ctx.lineWidth = 4;
-        rr(ctx, 56, 230, 428, 390, 24); ctx.fill(); ctx.stroke();
-        ctx.textAlign = 'center';
-        ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = '#166534';
-        ctx.fillText('适龄提示说明（8+）', WORLD_W / 2, 278);
-        ctx.textAlign = 'left';
-        ctx.font = '13px sans-serif'; ctx.fillStyle = '#374151';
-        const ageLines = [
-          '1. 本游戏是一款休闲潜行躲避类小游戏，适用于年满',
-          '   8 周岁及以上的用户，建议未成年人在家长监护下',
-          '   使用游戏产品。',
-          '2. 本游戏采用可爱国风手绘卡通风格，不含血腥、暴力、',
-          '   恐怖、赌博或不良内容。',
-          '3. 本游戏为单机休闲模式，无陌生人文字/语音社交',
-          '   系统，无应用内付费充值功能。',
-          '4. 游戏有助于锻炼反应速度、观察力与手眼协调能力，',
-          '   请合理安排时间，享受健康生活。',
-        ];
-        ageLines.forEach((ln, idx) => ctx.fillText(ln, 82, 322 + idx * 25));
-        drawBtn({ x: 165, y: 552, w: 210, h: 46 }, '我知道了', '#16A34A', '#14532D', '#FFF');
-      }
+      drawComplianceFooter(WORLD_W / 2, playY + 82);
     }
   }
 
@@ -2493,58 +2456,27 @@ function drawContextualTutorial() {
   ctx.fillText(tip, WORLD_W / 2, by + 21);
 }
 
-// Official WeChat Mini-Game CADPA 8+ badge + complete 《健康游戏忠告》 text
+// Clean official 《健康游戏忠告》 card (exact 48 characters; WeChat shows official CADPA badge natively)
 function drawComplianceFooter(cx, topY) {
-  const boxW = 508;
-  const boxH = 98;
+  const boxW = 496;
+  const boxH = 74;
   const bx = cx - boxW / 2;
-  ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.strokeStyle = 'rgba(120,72,36,0.45)';
+  ctx.fillStyle = 'rgba(255,253,245,0.92)';
+  ctx.strokeStyle = 'rgba(120,72,36,0.32)';
   ctx.lineWidth = 1.5;
   rr(ctx, bx, topY, boxW, boxH, 12);
   ctx.fill();
   ctx.stroke();
 
-  // Official full 《健康游戏忠告》 text (left column)
-  const lines = [
-    '健康游戏忠告：抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。',
-    '适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。本公司积极履行',
-    '《网络游戏行业防沉迷自律公约》。根据国家新闻出版署《关于防止未成年人',
-    '沉迷网络游戏的通知》《关于进一步严格管理 切实防止未成年人沉迷网络游戏',
-    '的通知》，所有网络游戏用户均需使用有效身份信息完成账号实名注册后方可',
-    '进入游戏，认证为未成年人的玩家将受到防沉迷功能限制。',
-  ];
-  ctx.textAlign = 'left';
-  ctx.font = '10.5px sans-serif';
-  ctx.fillStyle = '#374151';
-  lines.forEach((ln, i) => {
-    ctx.fillText(ln, bx + 12, topY + 18 + i * 14);
-  });
-
-  // Official CADPA 8+ 适龄提示 badge (right column)
-  const ix = bx + boxW - 76;
-  const iy = topY + 12;
-  const iw = 64;
-  const ih = 74;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.strokeStyle = '#111827';
-  ctx.lineWidth = 2.2;
-  rr(ctx, ix, iy, iw, ih, 8);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#6CC24A';
-  rr(ctx, ix + 4, iy + 4, iw - 8, 46, 5);
-  ctx.fill();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.fillText('8+', ix + iw / 2, iy + 32);
-  ctx.font = 'bold 11px sans-serif';
-  ctx.fillText('CADPA', ix + iw / 2, iy + 46);
-  ctx.fillStyle = '#111827';
-  ctx.font = 'bold 12px sans-serif';
-  ctx.fillText('适龄提示', ix + iw / 2, iy + 67);
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillStyle = '#1F2937';
+  ctx.fillText('健康游戏忠告', cx, topY + 22);
+
+  ctx.font = '12.5px sans-serif';
+  ctx.fillStyle = '#374151';
+  ctx.fillText('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。', cx, topY + 43);
+  ctx.fillText('适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。', cx, topY + 62);
 }
 
 function drawBtn(b, text, fill, stroke, textCol) {
