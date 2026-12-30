@@ -2495,18 +2495,27 @@ function drawBtnWithIcon(b, iconKind, text, fill, stroke, textCol) {
 }
 
 function drawUpg(b, iconKind, label, lvl, cost, statText) {
-  ctx.globalAlpha = save.coins >= cost ? 1 : 0.62;
-  ctx.fillStyle = 'rgba(75,43,24,0.95)'; ctx.strokeStyle = '#E7B56B'; ctx.lineWidth = 2.4;
+  const canAfford = save.coins >= cost;
+  ctx.globalAlpha = 1;
+  // Solid opaque background even when unaffordable so text is ALWAYS crisp & readable (WeChat review rule!)
+  ctx.fillStyle = canAfford ? '#4B2B18' : '#3B281E';
+  ctx.strokeStyle = canAfford ? '#E7B56B' : '#8C6E52';
+  ctx.lineWidth = canAfford ? 2.4 : 1.8;
   rr(ctx, b.x, b.y, b.w, b.h, 14); ctx.fill(); ctx.stroke();
   drawGameIcon(iconKind, b.x + b.w / 2 - 26, b.y + 18, 9);
   ctx.textAlign = 'left';
-  ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#FFFBEB'; ctx.fillText(label, b.x + b.w / 2 - 12, b.y + 23);
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillStyle = canAfford ? '#FFFBEB' : '#E5E7EB';
+  ctx.fillText(label, b.x + b.w / 2 - 12, b.y + 23);
   ctx.textAlign = 'center';
-  ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#FDE68A'; ctx.fillText(`Lv.${lvl + 1}${statText ? ' · ' + statText : ''}`, b.x + b.w / 2, b.y + 40);
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillStyle = canAfford ? '#FDE68A' : '#D6C7B2';
+  ctx.fillText(`Lv.${lvl + 1}${statText ? ' · ' + statText : ''}`, b.x + b.w / 2, b.y + 40);
   drawGameIcon('coin', b.x + b.w / 2 - 20, b.y + 54, 7.2);
-  ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#4ADE80'; ctx.textAlign = 'left';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillStyle = canAfford ? '#4ADE80' : '#FCD34D';
+  ctx.textAlign = 'left';
   ctx.fillText(`${cost}`, b.x + b.w / 2 - 8, b.y + 59);
-  ctx.globalAlpha = 1;
 }
 
 // WeChat Mini-Game Share Card (Moments + Friends!)
