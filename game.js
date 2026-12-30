@@ -2456,27 +2456,60 @@ function drawContextualTutorial() {
   ctx.fillText(tip, WORLD_W / 2, by + 21);
 }
 
-// Clean official 《健康游戏忠告》 card (exact 48 characters; WeChat shows official CADPA badge natively)
+// Clean official 《健康游戏忠告》 (exact 48 chars) + CADPA 8+ 适龄提示 badge side-by-side
+const cadpaBadgeImg = loadImg('assets/cadpa_8plus.png');
+
 function drawComplianceFooter(cx, topY) {
-  const boxW = 496;
-  const boxH = 74;
+  const boxW = 508;
+  const boxH = 88;
   const bx = cx - boxW / 2;
-  ctx.fillStyle = 'rgba(255,253,245,0.92)';
-  ctx.strokeStyle = 'rgba(120,72,36,0.32)';
+  ctx.fillStyle = 'rgba(255,253,245,0.95)';
+  ctx.strokeStyle = 'rgba(120,72,36,0.38)';
   ctx.lineWidth = 1.5;
   rr(ctx, bx, topY, boxW, boxH, 12);
   ctx.fill();
   ctx.stroke();
 
+  // Exact official 48-char 《健康游戏忠告》 (left column, clean centered title)
+  const textCx = bx + (boxW - 84) / 2;
   ctx.textAlign = 'center';
   ctx.font = 'bold 13px sans-serif';
-  ctx.fillStyle = '#1F2937';
-  ctx.fillText('健康游戏忠告', cx, topY + 22);
+  ctx.fillStyle = '#111827';
+  ctx.fillText('健康游戏忠告', textCx, topY + 23);
 
-  ctx.font = '12.5px sans-serif';
+  ctx.font = '11.5px sans-serif';
   ctx.fillStyle = '#374151';
-  ctx.fillText('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。', cx, topY + 43);
-  ctx.fillText('适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。', cx, topY + 62);
+  ctx.fillText('抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。', textCx, topY + 46);
+  ctx.fillText('适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。', textCx, topY + 66);
+
+  // CADPA 8+ 适龄提示 badge (right column — uses official PNG if present, otherwise crisp exact spec)
+  const ix = bx + boxW - 76;
+  const iy = topY + 8;
+  const iw = 62;
+  const ih = 72;
+  if (cadpaBadgeImg && cadpaBadgeImg.width > 0) {
+    ctx.drawImage(cadpaBadgeImg, ix, iy, iw, ih);
+  } else {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 2.2;
+    rr(ctx, ix, iy, iw, ih, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#70C14A';
+    rr(ctx, ix + 4, iy + 4, iw - 8, 45, 4);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('8+', ix + iw / 2, iy + 32);
+    ctx.font = 'bold 10.5px sans-serif';
+    ctx.fillText('CADPA', ix + iw / 2, iy + 45);
+    ctx.fillStyle = '#111827';
+    ctx.font = 'bold 11.5px sans-serif';
+    ctx.fillText('适龄提示', ix + iw / 2, iy + 65);
+  }
 }
 
 function drawBtn(b, text, fill, stroke, textCol) {
